@@ -600,18 +600,12 @@ describe('Tool Registration & SDK Calls', () => {
       expect(parsed._note).toContain("Created new draft");
     });
 
-    it('auto-creates when version is published and yaml provided', async () => {
+    it('refuses by name when the requested version is published, even with YAML (CGC-4, Alex 2026-12-01)', async () => {
       const publishedErr = new Error(
         "Cannot modify definition in 'published' status. Only draft definitions can be modified."
       );
       (client.definitions.update as ReturnType<typeof vi.fn>).mockRejectedValue(publishedErr);
       mockIsValidationError.mockImplementation((e: unknown) => e === publishedErr);
-      (client.definitions.create as ReturnType<typeof vi.fn>).mockResolvedValue({
-        name: 'test',
-        type: 'agent',
-        version: '1.1.0',
-        status: 'draft',
-      });
 
       registerUpdateDefinitionTool(server, client);
       const result = await getHandler(server)({
@@ -622,16 +616,13 @@ describe('Tool Registration & SDK Calls', () => {
         visibility: 'public',
       });
 
-      expect(result.isError).toBeUndefined();
-      // The requested version (1.0.0) wins over the version the YAML carried (1.1.0).
-      expect(client.definitions.create).toHaveBeenCalledWith('agent', 'test', {
-        yaml: 'name: test\nversion: "1.0.0"',
-        visibility: 'public',
-      });
-      const parsed = parseResult(result) as { version: string; _note: string };
-      expect(parsed.version).toBe('1.1.0');
-      expect(parsed._note).toContain("published");
-      expect(parsed._note).toContain("Created new draft");
+      // `version` is the version the call produces; 1.0.0 is published, so nothing is created,
+      // even though the YAML carries 1.1.0 (the old YAML-bump habit).
+      expect(result.isError).toBe(true);
+      expect(client.definitions.create).not.toHaveBeenCalled();
+      const text = JSON.stringify(result);
+      expect(text).toContain("Version '1.0.0' of agent/test is published");
+      expect(text).toContain('pass its number as `version`');
     });
 
     it('fallback creates the REQUESTED version when the YAML carries another', async () => {
@@ -855,6 +846,26 @@ describe('Tool Registration & SDK Calls', () => {
       expect(JSON.stringify(result)).toContain('153602 UTF-8 bytes');
       expect(client.definitions.create).not.toHaveBeenCalled();
       expect(client.definitions.publish).not.toHaveBeenCalled();
+    });
+
+    it('refuses by name when the requested version is published (CGC-4, Alex 2026-12-01)', async () => {
+      registerUpdateAndPublishTool(server, client);
+      const publishedErr = new Error(
+        "Cannot modify definition in 'published' status. Only draft definitions can be modified."
+      );
+      (client.definitions.update as ReturnType<typeof vi.fn>).mockRejectedValueOnce(publishedErr);
+      mockIsValidationError.mockImplementation((e: unknown) => e === publishedErr);
+
+      const result = await getHandler(server)({
+        type: 'agent', name: 'my-agent', version: '1.0.0',
+        yaml: 'name: my-agent\nversion: 2.0.0',
+      });
+
+      mockIsValidationError.mockReturnValue(false);
+      expect(result.isError).toBe(true);
+      expect(client.definitions.create).not.toHaveBeenCalled();
+      expect(client.definitions.publish).not.toHaveBeenCalled();
+      expect(JSON.stringify(result)).toContain("Version '1.0.0' of agent/my-agent is published");
     });
 
     it('falls back to create when version not found', async () => {

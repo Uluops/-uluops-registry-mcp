@@ -197,7 +197,7 @@ Every tool also accepts an optional `fields` array that trims the response to th
 | Tool | Description |
 |------|-------------|
 | `create_definition` | Create a new draft definition (accepts `yaml` or `file_path`) |
-| `update_definition` | Update a draft definition. If the requested version is published or does not exist and YAML is provided, creates a new draft at the requested version instead (the YAML's own version line is overwritten). Only `yaml`, `visibility` and `provenance` carry over to that new draft; the response lists any other field that was not applied |
+| `update_definition` | Update a draft definition. If the requested version does not exist and YAML is provided, creates a new draft at that version instead (the YAML's own version line is overwritten). If it is already published, the call is refused: pass the new version number as `version`. Only `yaml`, `visibility` and `provenance` carry over to that new draft; the response lists any other field that was not applied |
 | `publish_definition` | Publish a draft definition |
 | `deprecate_definition` | Deprecate with reason and optional successor |
 | `archive_definition` | Archive a deprecated definition. No further lifecycle transition; the version stays resolvable by type, name and version and can still be deleted |
@@ -206,7 +206,7 @@ Every tool also accepts an optional `fields` array that trims the response to th
 ### Composite workflows
 | Tool | Description |
 |------|-------------|
-| `update_and_publish` | Update a definition and publish it in one call. If the requested version is published or missing and YAML is provided, creates a new draft at that version first, then publishes it |
+| `update_and_publish` | Update a definition and publish it in one call. If the requested version does not exist and YAML is provided, creates a draft at that version first, then publishes it. A published version is refused: pass the new version number |
 | `batch_publish` | Publish up to 20 definition versions in one call. Continues on individual failures, returns both published and failed items |
 
 ### Versions and dependencies

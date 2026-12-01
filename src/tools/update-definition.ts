@@ -4,16 +4,19 @@
  * Update a draft definition version with new YAML, visibility, description, or tags.
  * Accepts either inline `yaml` or a `file_path` to read from disk.
  *
- * Smart version-up: If the target version is published or doesn't exist and YAML is
- * provided, automatically creates a new draft at the REQUESTED `version` via the create
- * endpoint instead of failing. The API server takes the version from the YAML content, so the
- * YAML is patched to the requested version first, exactly as update_and_publish does.
+ * Create fallback: if the target version doesn't exist and YAML is provided, a draft is created at
+ * the REQUESTED `version` via the create endpoint instead of failing. The API takes the version from
+ * the YAML content, so the YAML is patched to the requested version first, exactly as
+ * update_and_publish does. A published target version is refused by name (publishedVersionRefusal):
+ * `version` is the version the call produces, in both tools (Alex 2026-12-01). Until 0.19.0 a
+ * published target created a draft at the YAML's own version instead.
  */
 
 import { z } from 'zod';
 import type { RegistryClient, UpdateDefinitionBody } from '@uluops/registry-sdk';
 import { isNotFoundError } from '@uluops/registry-sdk/errors';
 import { isPublishedStatusError } from '../utils/error-guards.js';
+import { publishedVersionRefusal } from '../utils/published-version.js';
 import {
   DefinitionTypeWithDefaultSchema,
   VisibilitySchema,
@@ -55,7 +58,7 @@ export function registerUpdateDefinitionTool(
   server.tool(
     'update_definition',
     'Update a draft definition version with new YAML, visibility, tier, description, tags, change type or provenance. ' +
-      'If the version does not exist or is already published and yaml is provided, a new draft is created at the requested version instead ' +
+      'If the version does not exist and yaml is provided, a new draft is created at that version instead. If it is already published the call is refused: pass the new version number as `version` ' +
       '(only yaml, visibility and provenance carry over to it; the response says which other fields were not applied). ' +
       ORG_NOTE + ' ' + TRIM_NOTE,
     UpdateDefinitionInputSchema.shape,
@@ -72,13 +75,16 @@ export function registerUpdateDefinitionTool(
       try {
         return await registryClient.definitions.update(n.type, n.name, n.version, body);
       } catch (error: unknown) {
-        // Smart version-up: if version doesn't exist or is published, and YAML is
+        // Create fallback: if the version doesn't exist (a published one is refused below), and YAML is
         // provided, auto-create a new draft at the requested version instead of failing.
         // SAFETY: n.yaml is guaranteed non-empty by the guard below. The Zod schema
         // validates yaml as optional string, so it's safe to pass to create().
         // This nested try/catch is intentional — the fallback path (create) can also
         // throw, and we want those errors to propagate to the outer handler.
-        if (n.yaml !== undefined && n.yaml !== '' && (isNotFoundError(error) || isPublishedStatusError(error))) {
+        if (n.yaml !== undefined && n.yaml !== '' && isPublishedStatusError(error)) {
+          throw new Error(publishedVersionRefusal(n.type, n.name, n.version));
+        }
+        if (n.yaml !== undefined && n.yaml !== '' && isNotFoundError(error)) {
           // The API reads the version from the YAML, so the requested version has to be
           // written into it; otherwise the draft lands at whatever version the file carried.
           const created = await registryClient.definitions.create(n.type, n.name, {
@@ -96,9 +102,7 @@ export function registerUpdateDefinitionTool(
             : '';
           return {
             ...created,
-            _note: (isNotFoundError(error)
-              ? `Version '${String(n.version)}' not found. Created new draft version '${created.version}'.`
-              : `Version '${String(n.version)}' is published. Created new draft version '${created.version}'.`) + droppedNote,
+            _note: `Version '${String(n.version)}' not found. Created new draft version '${created.version}'.` + droppedNote,
           };
         }
         throw error;

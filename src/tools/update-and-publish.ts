@@ -2,9 +2,9 @@
  * update_and_publish tool
  *
  * Composite workflow: update a definition and publish it in one step.
- * Inherits the smart version-up behavior from update_definition:
- * if the target version is published or doesn't exist and YAML is provided,
- * automatically creates a new draft version before publishing.
+ * Shares update_definition's create fallback: if the target version doesn't exist and YAML is
+ * provided, a draft is created at the requested version before publishing. A published target
+ * version is refused by name (publishedVersionRefusal), as in update_definition.
  */
 
 import { getDefaultType } from '../utils/session-state.js';
@@ -12,6 +12,7 @@ import { z } from 'zod';
 import type { RegistryClient, UpdateDefinitionBody } from '@uluops/registry-sdk';
 import { isNotFoundError } from '@uluops/registry-sdk/errors';
 import { isPublishedStatusError } from '../utils/error-guards.js';
+import { publishedVersionRefusal } from '../utils/published-version.js';
 import {
   DefinitionTypeWithDefaultSchema,
   VisibilitySchema,
@@ -67,7 +68,7 @@ export function registerUpdateAndPublishTool(
 ): void {
   server.tool(
     'update_and_publish',
-    'Update a definition and publish it in one step. Accepts yaml or file_path. Auto-creates a new draft at the requested version if the version is published or missing. ' + TRIM_NOTE,
+    'Update a definition and publish it in one step. Accepts yaml or file_path. If the version does not exist and yaml is provided, it is created at that version first. If it is already published the call is refused: pass the new version number as `version`. ' + TRIM_NOTE,
     UpdateAndPublishInputSchema.shape,
     async (args: unknown) => {
       try {
@@ -103,7 +104,10 @@ export function registerUpdateAndPublishTool(
         try {
           await registryClient.definitions.update(type, name, version, body);
         } catch (error: unknown) {
-          if (yaml !== undefined && yaml !== '' && (isNotFoundError(error) || isPublishedStatusError(error))) {
+          if (yaml !== undefined && yaml !== '' && isPublishedStatusError(error)) {
+            return createErrorResponse(publishedVersionRefusal(type, name, version));
+          }
+          if (yaml !== undefined && yaml !== '' && isNotFoundError(error)) {
             // Patch YAML version to match requested version — the file on disk
             // may still contain the old (published) version string.
             const patchedYaml = patchYamlVersion(yaml, version);
@@ -132,9 +136,7 @@ export function registerUpdateAndPublishTool(
               );
             }
             publishVersion = runtimeVersion;
-            note = isNotFoundError(error)
-              ? `Version '${version}' not found. Created new draft '${created.version}' and published.`
-              : `Version '${version}' is published. Created new draft '${created.version}' and published.`;
+            note = `Version '${version}' not found. Created new draft '${created.version}' and published.`;
           } else {
             throw error;
           }

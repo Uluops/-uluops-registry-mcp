@@ -88,7 +88,8 @@ import { registerCompareEffectivenessTool } from './compare-effectiveness.js';
 import { registerGetDiffImpactTool } from './get-diff-impact.js';
 
 /**
- * Register all 44 MCP tools with the server.
+ * Register all MCP tools with the server. The count is not stated here: README.md says it, and
+ * src/__tests__/readme.test.ts fails when the README and the registered tools disagree.
  * @param server - MCP server instance to register tools on.
  * @param registryClient - Registry SDK client for API calls.
  */

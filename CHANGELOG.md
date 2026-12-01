@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## [0.18.4] - 2026-12-01
+
+### Changed
+- **`@uluops/registry-sdk` 0.64.3 → 0.64.5 and `@uluops/sdk-core` 0.21.0 → 0.23.0** (exact pins,
+  together, so the tree holds one sdk-core). No tool, schema or behaviour change. registry-mcp
+  imports only `sanitizeString` from sdk-core, which did not change. The sdk-core changes are to
+  its artifact-description functions, and registry-sdk 0.64.4 and 0.64.5 only move its own
+  sdk-core pin.
+
+### Security
+- **`cross-spawn` 7.0.6 → 7.1.2 in the lockfile** (GHSA-ghv9-86vm-4v8m, critical: command
+  injection when spawning batch files on Windows). It reaches the production tree through
+  `@modelcontextprotocol/sdk`, whose stdio client transport spawns processes. registry-mcp is a
+  server and never uses that transport. `prepublishOnly`'s audit refused the release until the
+  bump; the change is lockfile-only.
+
 ## [0.18.3] - 2026-11-27
 
 ### Changed

@@ -13,8 +13,8 @@ import { collectFieldUniverse, createToolHandler, filterResponseFields } from '.
 const PUBLIC_USER_FIELDS = ['id', 'username', 'name', 'bio', 'websiteUrl', 'avatar', 'avatarMimeType'] as const satisfies readonly (keyof PublicUser)[];
 
 export const BatchUsersInputSchema = z.object({
-  ids: z.array(z.string().min(1)).min(1).max(100),
-  format: z.enum(['map', 'envelope']).optional(),
+  ids: z.array(z.string().min(1)).min(1).max(100).describe('User ids to look up, 1-100 (the limit applies before deduplication).'),
+  format: z.enum(['map', 'envelope']).optional().describe('\'map\' (default) returns profiles keyed by user id; \'envelope\' returns {data, foundIds, missingIds} with lowercase UUIDs deduplicated in request order.'),
 });
 
 export function registerBatchUsersTool(

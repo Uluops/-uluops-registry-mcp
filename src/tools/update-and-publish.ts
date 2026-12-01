@@ -27,6 +27,7 @@ import { trimDefinitionResponse } from '../utils/trim-definition.js';
 import { injectSessionType } from '../utils/tool-handler.js';
 import { patchYamlVersion } from '../utils/patch-yaml-version.js';
 import { API_YAML_MAX_CHARS, API_YAML_PUBLISH_MAX_BYTES, YAML_TOO_LONG_MESSAGE, yamlTooLargeToPublishMessage, API_DESCRIPTION_MAX_CHARS, API_TAGS_MAX_ITEMS, API_TAG_MAX_CHARS } from '../config/api-limits.js';
+import { NAME, VERSION_TO_UPDATE, YAML_FIELD_PUBLISH, TRIM_NOTE } from './field-descriptions.js';
 
 /** Type guard: checks if resolveYamlInput returned an error response. */
 function isMcpResponse(value: unknown): value is McpToolResponse {
@@ -35,8 +36,8 @@ function isMcpResponse(value: unknown): value is McpToolResponse {
 
 export const UpdateAndPublishInputSchema = z.object({
   type: DefinitionTypeWithDefaultSchema,
-  name: z.string().min(1),
-  version: z.string().min(1),
+  name: z.string().min(1).describe(NAME),
+  version: z.string().min(1).describe(VERSION_TO_UPDATE),
   // Characters (every yaml route) and UTF-8 bytes (the publish gate): this tool publishes right
   // after it updates, so a YAML over the byte limit would land as a draft and then fail to
   // publish. Refused here instead, before either call (config/api-limits.ts).
@@ -46,6 +47,7 @@ export const UpdateAndPublishInputSchema = z.object({
     .refine((value) => Buffer.byteLength(value, 'utf8') <= API_YAML_PUBLISH_MAX_BYTES, {
       error: (issue) => yamlTooLargeToPublishMessage(Buffer.byteLength(String(issue.input), 'utf8')),
     })
+    .describe(YAML_FIELD_PUBLISH)
     .optional(),
   file_path: z
     .string()
@@ -53,10 +55,10 @@ export const UpdateAndPublishInputSchema = z.object({
     .max(1000)
     .describe('Path to a .yaml/.yml file on the MCP server host (read from the server\'s filesystem, not the caller\'s). Remote callers should pass yaml inline instead.')
     .optional(),
-  visibility: VisibilitySchema.optional(),
-  description: z.string().max(API_DESCRIPTION_MAX_CHARS).optional(),
-  tags: z.array(z.string().max(API_TAG_MAX_CHARS)).max(API_TAGS_MAX_ITEMS).optional(),
-  change_type: ChangeTypeSchema.optional(),
+  visibility: VisibilitySchema.optional().describe('New visibility (private, unlisted, public).'),
+  description: z.string().max(API_DESCRIPTION_MAX_CHARS).optional().describe('Definition description, at most 1000 characters.'),
+  tags: z.array(z.string().max(API_TAG_MAX_CHARS)).max(API_TAGS_MAX_ITEMS).optional().describe('Definition tags: at most 32, each at most 50 characters.'),
+  change_type: ChangeTypeSchema.optional().describe('Semantic version change type of this update (major, minor, patch).'),
 });
 
 export function registerUpdateAndPublishTool(
@@ -65,7 +67,7 @@ export function registerUpdateAndPublishTool(
 ): void {
   server.tool(
     'update_and_publish',
-    'Update a definition and publish it in one step. Accepts yaml or file_path. Auto-creates a new draft if the version is published or missing.',
+    'Update a definition and publish it in one step. Accepts yaml or file_path. Auto-creates a new draft at the requested version if the version is published or missing. ' + TRIM_NOTE,
     UpdateAndPublishInputSchema.shape,
     async (args: unknown) => {
       try {

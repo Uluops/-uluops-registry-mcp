@@ -10,8 +10,8 @@ import { type McpServerToolRegistration } from '../types/index.js';
 import { createToolHandler } from '../utils/tool-handler.js';
 
 export const GetModelInputSchema = z.object({
-  provider: z.string().min(1),
-  model_id: z.string().min(1),
+  provider: z.string().min(1).describe('Provider id (see list_providers).'),
+  model_id: z.string().min(1).describe('Model id within the provider (see list_models).'),
 });
 
 export function registerGetModelTool(

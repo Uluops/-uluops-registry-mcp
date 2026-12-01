@@ -27,23 +27,24 @@ import { resolveYamlInput } from '../utils/read-yaml-file.js';
 import { patchYamlVersion } from '../utils/patch-yaml-version.js';
 import { trimDefinitionResponse } from '../utils/trim-definition.js';
 import { API_YAML_MAX_CHARS, YAML_TOO_LONG_MESSAGE, API_DESCRIPTION_MAX_CHARS, API_TAGS_MAX_ITEMS, API_TAG_MAX_CHARS } from '../config/api-limits.js';
+import { NAME, ORG_NOTE, TRIM_NOTE, VERSION_TO_UPDATE, YAML_FIELD_OPTIONAL } from './field-descriptions.js';
 
 export const UpdateDefinitionInputSchema = z.object({
   type: DefinitionTypeWithDefaultSchema,
-  name: z.string().min(1),
-  version: z.string().min(1),
-  yaml: z.string().max(API_YAML_MAX_CHARS, YAML_TOO_LONG_MESSAGE).optional(),
+  name: z.string().min(1).describe(NAME),
+  version: z.string().min(1).describe(VERSION_TO_UPDATE),
+  yaml: z.string().max(API_YAML_MAX_CHARS, YAML_TOO_LONG_MESSAGE).optional().describe(YAML_FIELD_OPTIONAL),
   file_path: z
     .string()
     .min(1)
     .max(1000)
     .describe('Path to a .yaml/.yml file on the MCP server host (read from the server\'s filesystem, not the caller\'s). Remote callers should pass yaml inline instead.')
     .optional(),
-  visibility: VisibilitySchema.optional(),
-  tier: TierSchema.optional(),
-  description: z.string().max(API_DESCRIPTION_MAX_CHARS).optional(),
-  tags: z.array(z.string().max(API_TAG_MAX_CHARS)).max(API_TAGS_MAX_ITEMS).optional(),
-  change_type: ChangeTypeSchema.optional(),
+  visibility: VisibilitySchema.optional().describe('New visibility (private, unlisted, public).'),
+  tier: TierSchema.optional().describe('The definition\'s endorsement tier: user (community-contributed), org (organization-endorsed) or pro (platform-curated). This is not the subscription tier (free, plus, pro, ...) that a 402 error names.'),
+  description: z.string().max(API_DESCRIPTION_MAX_CHARS).optional().describe('Definition description, at most 1000 characters.'),
+  tags: z.array(z.string().max(API_TAG_MAX_CHARS)).max(API_TAGS_MAX_ITEMS).optional().describe('Definition tags: at most 32, each at most 50 characters.'),
+  change_type: ChangeTypeSchema.optional().describe('Semantic version change type of this update (major, minor, patch).'),
   provenance: ProvenanceInputSchema.optional().describe('Authorship provenance. Merges with existing provenance if present.'),
 });
 
@@ -53,7 +54,10 @@ export function registerUpdateDefinitionTool(
 ): void {
   server.tool(
     'update_definition',
-    'Update a draft definition version with new YAML, visibility, description, or tags.',
+    'Update a draft definition version with new YAML, visibility, tier, description, tags, change type or provenance. ' +
+      'If the version does not exist or is already published and yaml is provided, a new draft is created at the requested version instead ' +
+      '(only yaml, visibility and provenance carry over to it; the response says which other fields were not applied). ' +
+      ORG_NOTE + ' ' + TRIM_NOTE,
     UpdateDefinitionInputSchema.shape,
     createToolHandler(UpdateDefinitionInputSchema, async (n) => {
       const body: UpdateDefinitionBody = {};

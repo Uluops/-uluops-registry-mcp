@@ -10,7 +10,7 @@ import { type McpServerToolRegistration } from '../types/index.js';
 import { createToolHandler } from '../utils/tool-handler.js';
 
 export const ResolveAliasInputSchema = z.object({
-  alias: z.string().min(1),
+  alias: z.string().min(1).describe('Model alias, e.g. "sonnet" (see list_aliases).'),
 });
 
 export function registerResolveAliasTool(

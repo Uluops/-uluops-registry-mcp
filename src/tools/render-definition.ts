@@ -18,6 +18,7 @@ import {
 } from '../types/index.js';
 import { createToolHandler } from '../utils/tool-handler.js';
 import { mapSdkErrorToMcp, mapZodErrorToMcp } from '../client/sdk-error-mapper.js';
+import { NAME } from './field-descriptions.js';
 
 /**
  * Get the base directory for output_path containment.
@@ -31,8 +32,8 @@ function getOutputBaseDir(): string {
 
 export const RenderDefinitionInputSchema = z.object({
   type: DefinitionTypeWithDefaultSchema,
-  name: z.string().min(1),
-  version: z.string().min(1).default('latest'),
+  name: z.string().min(1).describe(NAME),
+  version: z.string().min(1).default('latest').describe('Semantic version, or "latest" (the default). Only this tool accepts the literal "latest".'),
   render_profile: z
     .enum(['core', 'uluops-full'])
     .describe("Render profile. Defaults to 'uluops-full', the full prompt the registry stores. 'core' is declared-only: it renders only what the definition declares, with no factory-supplied output contract, scoring instruction or tone (registry on definition-factory >= 0.81.0). The result reports renderStack and, for agents, resolvedProfile, scaffolding and declaredOutputShape.")
@@ -77,7 +78,7 @@ export function registerRenderDefinitionTool(
 
   server.tool(
     'render_definition',
-    'Get the rendered runtime output for a definition version. Use target to render for a specific harness (opencode, codex, gemini). Use output_path to write on the MCP server host within OUTPUT_BASE_DIR (default: server cwd); omit it for inline output. File results retain rendering metadata and warnings.',
+    'Get the rendered runtime output for a definition version. version defaults to "latest", a literal only this tool accepts. Use target to render for a specific harness (opencode, codex, gemini). Use output_path to write on the MCP server host within OUTPUT_BASE_DIR (default: server cwd); omit it for inline output. File results retain rendering metadata and warnings.',
     RenderDefinitionInputSchema.shape,
     async (args: unknown) => {
       const parsed = RenderDefinitionInputSchema.safeParse(args);

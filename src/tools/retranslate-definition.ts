@@ -8,11 +8,12 @@ import { z } from 'zod';
 import type { RegistryClient } from '@uluops/registry-sdk';
 import { DefinitionTypeWithDefaultSchema, type McpServerToolRegistration } from '../types/index.js';
 import { createToolHandler } from '../utils/tool-handler.js';
+import { NAME, VERSION_REQUIRED } from './field-descriptions.js';
 
 export const RetranslateDefinitionInputSchema = z.object({
   type: DefinitionTypeWithDefaultSchema,
-  name: z.string().min(1),
-  version: z.string().min(1),
+  name: z.string().min(1).describe(NAME),
+  version: z.string().min(1).describe(VERSION_REQUIRED),
 });
 
 export function registerRetranslateDefinitionTool(

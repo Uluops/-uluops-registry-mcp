@@ -10,7 +10,7 @@ import { type McpServerToolRegistration } from '../types/index.js';
 import { createToolHandler } from '../utils/tool-handler.js';
 
 export const GetUserInputSchema = z.object({
-  id: z.string().min(1),
+  id: z.string().min(1).describe('User id.'),
 });
 
 export function registerGetUserTool(

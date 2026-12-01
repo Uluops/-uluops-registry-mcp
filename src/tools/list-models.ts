@@ -14,9 +14,9 @@ import {
 import { createToolHandler } from '../utils/tool-handler.js';
 
 export const ListModelsInputSchema = z.object({
-  provider: z.string().optional(),
-  tier: ModelTierSchema.optional(),
-  status: ModelStatusSchema.optional(),
+  provider: z.string().optional().describe('Filter by provider id (see list_providers).'),
+  tier: ModelTierSchema.optional().describe('Filter by model tier (budget, standard, premium, reasoning).'),
+  status: ModelStatusSchema.optional().describe('Filter by model availability (available, preview, deprecated).'),
 });
 
 export function registerListModelsTool(

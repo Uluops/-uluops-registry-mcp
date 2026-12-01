@@ -40,7 +40,6 @@ export {
   ModelTierSchema,
   ModelStatusSchema,
   TierSchema,
-  SubscriptionTierSchema,
   ChangeTypeSchema,
   AuthorshipTypeSchema,
   ProvenanceInputSchema,

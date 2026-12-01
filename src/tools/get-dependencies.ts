@@ -9,12 +9,13 @@ import type { RegistryClient } from '@uluops/registry-sdk';
 import { DefinitionTypeWithDefaultSchema, type McpServerToolRegistration } from '../types/index.js';
 import { createToolHandler } from '../utils/tool-handler.js';
 import { toolInteger } from '../utils/tool-integer.js';
+import { NAME, VERSION_OPTIONAL, HEAD_VERSION_NOTE } from './field-descriptions.js';
 
 export const GetDependenciesInputSchema = z.object({
   type: DefinitionTypeWithDefaultSchema,
-  name: z.string().min(1),
-  version: z.string().min(1).optional(),
-  depth: toolInteger().positive().optional(),
+  name: z.string().min(1).describe(NAME),
+  version: z.string().min(1).optional().describe(VERSION_OPTIONAL),
+  depth: toolInteger().positive().optional().describe('Maximum depth of the dependency graph to traverse.'),
 });
 
 export function registerGetDependenciesTool(
@@ -23,7 +24,7 @@ export function registerGetDependenciesTool(
 ): void {
   server.tool(
     'get_dependencies',
-    'Get the forward dependency graph for a definition version. Omit version to use the latest published version.',
+    'Get the forward dependency graph for a definition version. ' + HEAD_VERSION_NOTE,
     GetDependenciesInputSchema.shape,
     createToolHandler(GetDependenciesInputSchema, (n) => {
       const options: Record<string, unknown> = {};

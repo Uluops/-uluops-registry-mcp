@@ -8,14 +8,15 @@ import { z } from 'zod';
 import type { RegistryClient } from '@uluops/registry-sdk';
 import { DefinitionTypeWithDefaultSchema, type McpServerToolRegistration } from '../types/index.js';
 import { createToolHandler } from '../utils/tool-handler.js';
+import { NAME } from './field-descriptions.js';
 
 export const DiffVersionsInputSchema = z.object({
   type: DefinitionTypeWithDefaultSchema,
-  name: z.string().min(1),
-  from: z.string().min(1),
-  to: z.string().min(1),
-  full: z.boolean().default(false),
-  format: z.enum(['sections', 'fields', 'unified']).default('sections'),
+  name: z.string().min(1).describe(NAME),
+  from: z.string().min(1).describe('Version to compare from, e.g. "1.0.0".'),
+  to: z.string().min(1).describe('Version to compare to, e.g. "1.1.0".'),
+  full: z.boolean().default(false).describe('Also return the full YAML of both versions. With diff_contract "combined-v1" and format "unified" this is sourceYaml/targetYaml; without the contract, full=true returns raw fromYaml/toYaml and overrides format.'),
+  format: z.enum(['sections', 'fields', 'unified']).default('sections').describe('Diff shape: \'sections\' (default) section summary, \'fields\' field-level structural diff with classification, \'unified\' git-style line diff.'),
   diff_contract: z.literal('combined-v1').optional().describe('Opt-in applicable unified patch; requires format=unified. With full=true also returns exact sourceYaml/targetYaml.'),
 });
 

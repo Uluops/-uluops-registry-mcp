@@ -9,12 +9,13 @@ import type { RegistryClient } from '@uluops/registry-sdk';
 import { DefinitionTypeWithDefaultSchema, type McpServerToolRegistration } from '../types/index.js';
 import { createToolHandler } from '../utils/tool-handler.js';
 import { CROSS_VERSION_CAVEAT } from './cross-version-caveat.js';
+import { NAME } from './field-descriptions.js';
 
 export const CompareEffectivenessInputSchema = z.object({
   type: DefinitionTypeWithDefaultSchema,
-  name: z.string().min(1),
+  name: z.string().min(1).describe(NAME),
   quality_contract: z.literal('nullable-v1').optional().describe('Preserve absent gate rates as null with run-weighted basis, gate denominator and fraction units; requires advertised server support'),
-  versions: z.array(z.string().min(1)).min(2).max(5),
+  versions: z.array(z.string().min(1)).min(2).max(5).describe('Versions to compare, 2-5, e.g. ["1.0.0", "1.1.0"].'),
 });
 
 export function registerCompareEffectivenessTool(

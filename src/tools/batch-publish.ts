@@ -10,17 +10,18 @@ import type { RegistryClient } from '@uluops/registry-sdk';
 import { DefinitionTypeSchema, type McpServerToolRegistration, createSuccessResponse } from '../types/index.js';
 import { mapSdkErrorToMcp, mapZodErrorToMcp, extractErrorContext } from '../client/sdk-error-mapper.js';
 import { trimDefinitionResponse } from '../utils/trim-definition.js';
+import { NAME, VERSION_REQUIRED, TRIM_NOTE } from './field-descriptions.js';
 
 const DefinitionRefSchema = z.object({
   // Batch items name their targets explicitly — the session default (RG4)
   // applies to top-level tool params, not batch entries.
-  type: DefinitionTypeSchema,
-  name: z.string().min(1),
-  version: z.string().min(1),
+  type: DefinitionTypeSchema.describe('Definition type (agent, command, workflow, pipeline). Required for each item; the session default does not apply here.'),
+  name: z.string().min(1).describe(NAME),
+  version: z.string().min(1).describe(VERSION_REQUIRED),
 });
 
 export const BatchPublishInputSchema = z.object({
-  definitions: z.array(DefinitionRefSchema).min(1).max(20),
+  definitions: z.array(DefinitionRefSchema).min(1).max(20).describe('Definition versions to publish, 1-20, each {type, name, version}. A failure on one item does not stop the others.'),
 });
 
 export function registerBatchPublishTool(
@@ -29,7 +30,7 @@ export function registerBatchPublishTool(
 ): void {
   server.tool(
     'batch_publish',
-    'Publish multiple definition versions in one call. Returns results for each item; continues on individual failures.',
+    'Publish multiple definition versions in one call. Returns results for each item; continues on individual failures. ' + TRIM_NOTE,
     BatchPublishInputSchema.shape,
     async (args: unknown) => {
       try {

@@ -11,11 +11,12 @@ import { DefinitionTypeWithDefaultSchema, type McpServerToolRegistration } from 
 import { createToolHandler } from '../utils/tool-handler.js';
 import { resolveYamlInput } from '../utils/read-yaml-file.js';
 import { API_YAML_MAX_CHARS, YAML_TOO_LONG_MESSAGE } from '../config/api-limits.js';
+import { NAME, YAML_FIELD } from './field-descriptions.js';
 
 export const UpgradeDefinitionInputSchema = z.object({
   type: DefinitionTypeWithDefaultSchema,
-  name: z.string().min(1),
-  yaml: z.string().min(1).max(API_YAML_MAX_CHARS, YAML_TOO_LONG_MESSAGE).optional(),
+  name: z.string().min(1).describe(NAME),
+  yaml: z.string().min(1).max(API_YAML_MAX_CHARS, YAML_TOO_LONG_MESSAGE).optional().describe(YAML_FIELD),
   file_path: z
     .string()
     .min(1)

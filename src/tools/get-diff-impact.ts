@@ -9,16 +9,17 @@ import type { RegistryClient } from '@uluops/registry-sdk';
 import { DefinitionTypeWithDefaultSchema, type McpServerToolRegistration } from '../types/index.js';
 import { createToolHandler } from '../utils/tool-handler.js';
 import { CROSS_VERSION_CAVEAT } from './cross-version-caveat.js';
+import { NAME } from './field-descriptions.js';
 
 export const GetDiffImpactInputSchema = z.object({
   type: DefinitionTypeWithDefaultSchema,
-  name: z.string().min(1),
+  name: z.string().min(1).describe(NAME),
   quality_contract: z.literal('nullable-v1').optional().describe('Preserve absent gate rates and deltas as null; requires advertised server support'),
   // RG14: diff_versions uses from/to; this tool used from_version/to_version —
   // same concept, adjacent tools, a coin-flip for callers. Both spellings are
   // accepted here; from/to win when both are present (they match the sibling).
-  from_version: z.string().min(1).optional(),
-  to_version: z.string().min(1).optional(),
+  from_version: z.string().min(1).optional().describe('Version to compare from, e.g. "1.0.0". Alias: from.'),
+  to_version: z.string().min(1).optional().describe('Version to compare to, e.g. "1.1.0". Alias: to.'),
   from: z.string().min(1).optional().describe('Alias for from_version (matches diff_versions)'),
   to: z.string().min(1).optional().describe('Alias for to_version (matches diff_versions)'),
 }).refine(

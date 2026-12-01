@@ -35,8 +35,8 @@ function registered(): { descriptions: Map<string, string>; handlers: Map<string
   } as unknown as McpServerToolRegistration;
   // Every SDK method resolves to an empty object, so each handler reaches its success path.
   const method = (): Promise<object> => Promise.resolve({});
-  const namespace = new Proxy({}, { get: () => method });
-  const client = new Proxy({} as RegistryClient, { get: () => namespace });
+  const namespace = new Proxy({}, { get: (): typeof method => method });
+  const client = new Proxy({} as RegistryClient, { get: (): object => namespace });
   registerAllTools(server, client);
   return { descriptions, handlers };
 }

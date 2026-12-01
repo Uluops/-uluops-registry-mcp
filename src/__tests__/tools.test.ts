@@ -592,7 +592,7 @@ describe('Tool Registration & SDK Calls', () => {
 
       expect(result.isError).toBeUndefined();
       expect(client.definitions.create).toHaveBeenCalledWith('agent', 'test', {
-        yaml: 'name: test\nversion: 2.0.0',
+        yaml: 'name: test\nversion: "2.0.0"',
       });
       const parsed = parseResult(result) as { version: string; _note: string };
       expect(parsed.version).toBe('2.0.0');
@@ -623,14 +623,51 @@ describe('Tool Registration & SDK Calls', () => {
       });
 
       expect(result.isError).toBeUndefined();
+      // The requested version (1.0.0) wins over the version the YAML carried (1.1.0).
       expect(client.definitions.create).toHaveBeenCalledWith('agent', 'test', {
-        yaml: 'name: test\nversion: 1.1.0',
+        yaml: 'name: test\nversion: "1.0.0"',
         visibility: 'public',
       });
       const parsed = parseResult(result) as { version: string; _note: string };
       expect(parsed.version).toBe('1.1.0');
       expect(parsed._note).toContain("published");
       expect(parsed._note).toContain("Created new draft");
+    });
+
+    it('fallback creates the REQUESTED version when the YAML carries another', async () => {
+      const notFoundErr = new Error('Definition not found: agent/test@3.0.0');
+      (client.definitions.update as ReturnType<typeof vi.fn>).mockRejectedValue(notFoundErr);
+      mockIsNotFoundError.mockImplementation((e: unknown) => e === notFoundErr);
+      (client.definitions.create as ReturnType<typeof vi.fn>).mockResolvedValue({
+        name: 'test', type: 'agent', version: '3.0.0', status: 'draft',
+      });
+      registerUpdateDefinitionTool(server, client);
+      await getHandler(server)({
+        type: 'agent', name: 'test', version: '3.0.0', yaml: 'name: test\nversion: 1.0.0\nbody: x',
+      });
+      const sent = (client.definitions.create as ReturnType<typeof vi.fn>).mock.calls[0][2] as { yaml: string };
+      expect(sent.yaml).toBe('name: test\nversion: "3.0.0"\nbody: x');
+    });
+
+    it('fallback forwards visibility and provenance, and says which fields create cannot carry', async () => {
+      const notFoundErr = new Error('Definition not found: agent/test@3.0.0');
+      (client.definitions.update as ReturnType<typeof vi.fn>).mockRejectedValue(notFoundErr);
+      mockIsNotFoundError.mockImplementation((e: unknown) => e === notFoundErr);
+      (client.definitions.create as ReturnType<typeof vi.fn>).mockResolvedValue({
+        name: 'test', type: 'agent', version: '3.0.0', status: 'draft',
+      });
+      const provenance = { authorship_type: 'human', contributors: [{ id: 'u1', role: 'author', type: 'human' }] };
+      registerUpdateDefinitionTool(server, client);
+      const result = await getHandler(server)({
+        type: 'agent', name: 'test', version: '3.0.0', yaml: 'name: test\nversion: 3.0.0',
+        visibility: 'private', provenance, tier: 'org', description: 'd', tags: ['a'], change_type: 'minor',
+      });
+      const sent = (client.definitions.create as ReturnType<typeof vi.fn>).mock.calls[0][2] as Record<string, unknown>;
+      expect(sent.visibility).toBe('private');
+      expect(sent.provenance).toBeDefined();
+      expect(Object.keys(sent).sort()).toEqual(['provenance', 'visibility', 'yaml']);
+      const parsed = parseResult(result) as { _note: string };
+      expect(parsed._note).toContain('tier, description, tags, change_type were not applied');
     });
 
     it('propagates published error when no yaml provided', async () => {
@@ -1310,6 +1347,24 @@ describe('Tool Registration & SDK Calls', () => {
       );
     });
 
+    it('passes display_name through as displayName, and has it in the schema', async () => {
+      registerForkDefinitionTool(server, client);
+      expect(Object.keys(server.tools[0].schema as object)).toContain('display_name');
+      await getHandler(server)({
+        type: 'agent',
+        name: 'original',
+        version: '1.0.0',
+        new_name: 'my-fork',
+        display_name: 'My Fork',
+      });
+      expect(client.forks.create).toHaveBeenCalledWith(
+        'agent',
+        'original',
+        '1.0.0',
+        expect.objectContaining({ name: 'my-fork', displayName: 'My Fork' })
+      );
+    });
+
     it('omits description when not provided', async () => {
       registerForkDefinitionTool(server, client);
       await getHandler(server)({
@@ -1324,6 +1379,7 @@ describe('Tool Registration & SDK Calls', () => {
       >;
       expect(opts.name).toBe('my-fork');
       expect(opts).not.toHaveProperty('description');
+      expect(opts).not.toHaveProperty('displayName');
     });
   });
 
@@ -1422,23 +1478,19 @@ describe('Tool Registration & SDK Calls', () => {
       expect(server.tools[0].name).toBe('retranslate_definition');
     });
 
-    it('passes positional args and maps force to createNewVersion', async () => {
-      registerRetranslateDefinitionTool(server, client);
-      await getHandler(server)({ type: 'agent', name: 'test', version: '1.0.0', force: true });
-      expect(client.translation.retranslate).toHaveBeenCalledWith(
-        'agent',
-        'test',
-        '1.0.0',
-        expect.objectContaining({ createNewVersion: true })
-      );
-    });
-
-    it('passes empty options when force not provided', async () => {
+    it('passes positional args and the empty body the registry has always received', async () => {
       registerRetranslateDefinitionTool(server, client);
       await getHandler(server)({ type: 'agent', name: 'test', version: '1.0.0' });
-      const opts = (client.translation.retranslate as ReturnType<typeof vi.fn>).mock
-        .calls[0][3] as Record<string, unknown>;
-      expect(opts).toEqual({});
+      expect(client.translation.retranslate).toHaveBeenCalledWith('agent', 'test', '1.0.0', {});
+    });
+
+    it('has no force parameter, and a caller that sends one gets nothing forwarded (the schema strips it)', async () => {
+      registerRetranslateDefinitionTool(server, client);
+      expect(Object.keys(server.tools[0].schema as object)).not.toContain('force');
+      await getHandler(server)({ type: 'agent', name: 'test', version: '1.0.0', force: true });
+      expect(client.translation.retranslate).toHaveBeenCalledWith('agent', 'test', '1.0.0', {});
+      expect(JSON.stringify((client.translation.retranslate as ReturnType<typeof vi.fn>).mock.calls)).not.toContain('createNewVersion');
+      expect(server.tools[0].description).not.toMatch(/force/i);
     });
   });
 

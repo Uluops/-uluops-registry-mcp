@@ -26,6 +26,6 @@ export function registerGetEffectivenessTool(
     GetEffectivenessInputSchema.shape,
     createToolHandler(GetEffectivenessInputSchema, (n) =>
       registryClient.analytics.getEffectiveness(n.type, n.name, n.version)
-    , { toolName: 'get_effectiveness', responseNote: POOLED_VERSIONS_CAVEAT })
+    , { toolName: 'get_effectiveness', requiresType: true, responseNote: POOLED_VERSIONS_CAVEAT })
   );
 }

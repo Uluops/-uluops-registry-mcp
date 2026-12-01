@@ -35,7 +35,7 @@ export function registerUpgradeDefinitionTool(
     createToolHandler(UpgradeDefinitionInputSchema, (n) =>
       registryClient.translation.upgradeDefinition(n.type, n.name, { yaml: n.yaml }),
       {
-        toolName: 'upgrade_definition',
+        toolName: 'upgrade_definition', requiresType: true,
         preProcess: (input) => resolveYamlInput(input, { required: true }),
       }
     )

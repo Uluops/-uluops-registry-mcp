@@ -25,6 +25,6 @@ export function registerGetTranslationAnalyticsTool(
     GetTranslationAnalyticsInputSchema.shape,
     createToolHandler(GetTranslationAnalyticsInputSchema, (n) =>
       registryClient.analytics.getTranslation(n.type, n.name)
-    , { toolName: 'get_translation_analytics', responseNote: CROSS_VERSION_CAVEAT })
+    , { toolName: 'get_translation_analytics', requiresType: true, responseNote: CROSS_VERSION_CAVEAT })
   );
 }

@@ -47,7 +47,7 @@ export function registerCreateDefinitionTool(
         ...(n.provenance !== undefined && { provenance: n.provenance }),
       }),
       {
-        toolName: 'create_definition',
+        toolName: 'create_definition', requiresType: true,
         preProcess: (input) => resolveYamlInput(input, { required: true }),
         postProcess: trimDefinitionResponse,
       }

@@ -16,6 +16,7 @@ export const ForkDefinitionInputSchema = z.object({
   version: z.string().min(1),
   new_name: z.string().min(1).max(API_DEFINITION_NAME_MAX_CHARS).regex(API_DEFINITION_NAME_PATTERN, 'Name must be lowercase letters, numbers, and hyphens'),
   description: z.string().optional(),
+  display_name: z.string().min(1).optional(),
 });
 
 export function registerForkDefinitionTool(
@@ -30,7 +31,8 @@ export function registerForkDefinitionTool(
       registryClient.forks.create(n.type, n.name, n.version, {
         name: n.newName,
         ...(n.description !== undefined && { description: n.description }),
+        ...(n.displayName !== undefined && { displayName: n.displayName }),
       })
-    , { toolName: 'fork_definition' })
+    , { toolName: 'fork_definition', requiresType: true })
   );
 }

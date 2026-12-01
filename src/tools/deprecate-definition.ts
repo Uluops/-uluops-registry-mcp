@@ -32,7 +32,7 @@ export function registerDeprecateDefinitionTool(
         reason: n.reason,
         ...(n.successor !== undefined && { successor: n.successor }),
       }),
-      { toolName: 'deprecate_definition', postProcess: trimDefinitionResponse }
+      { toolName: 'deprecate_definition', requiresType: true, postProcess: trimDefinitionResponse }
     )
   );
 }

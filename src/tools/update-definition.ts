@@ -5,8 +5,9 @@
  * Accepts either inline `yaml` or a `file_path` to read from disk.
  *
  * Smart version-up: If the target version is published or doesn't exist and YAML is
- * provided, automatically creates a new draft version via the create endpoint instead
- * of failing. The API server extracts the version from the YAML content.
+ * provided, automatically creates a new draft at the REQUESTED `version` via the create
+ * endpoint instead of failing. The API server takes the version from the YAML content, so the
+ * YAML is patched to the requested version first, exactly as update_and_publish does.
  */
 
 import { z } from 'zod';
@@ -23,6 +24,7 @@ import {
 } from '../types/index.js';
 import { createToolHandler } from '../utils/tool-handler.js';
 import { resolveYamlInput } from '../utils/read-yaml-file.js';
+import { patchYamlVersion } from '../utils/patch-yaml-version.js';
 import { trimDefinitionResponse } from '../utils/trim-definition.js';
 import { API_YAML_MAX_CHARS, YAML_TOO_LONG_MESSAGE, API_DESCRIPTION_MAX_CHARS, API_TAGS_MAX_ITEMS, API_TAG_MAX_CHARS } from '../config/api-limits.js';
 
@@ -67,28 +69,39 @@ export function registerUpdateDefinitionTool(
         return await registryClient.definitions.update(n.type, n.name, n.version, body);
       } catch (error: unknown) {
         // Smart version-up: if version doesn't exist or is published, and YAML is
-        // provided, auto-create a new draft version instead of failing.
-        // SAFETY: n.yaml is guaranteed non-empty by the guard above. The Zod schema
+        // provided, auto-create a new draft at the requested version instead of failing.
+        // SAFETY: n.yaml is guaranteed non-empty by the guard below. The Zod schema
         // validates yaml as optional string, so it's safe to pass to create().
         // This nested try/catch is intentional — the fallback path (create) can also
         // throw, and we want those errors to propagate to the outer handler.
         if (n.yaml !== undefined && n.yaml !== '' && (isNotFoundError(error) || isPublishedStatusError(error))) {
+          // The API reads the version from the YAML, so the requested version has to be
+          // written into it; otherwise the draft lands at whatever version the file carried.
           const created = await registryClient.definitions.create(n.type, n.name, {
-            yaml: n.yaml,
+            yaml: patchYamlVersion(n.yaml, n.version),
             ...(n.visibility !== undefined && { visibility: n.visibility }),
+            ...(n.provenance !== undefined && { provenance: n.provenance }),
           });
+          // create accepts only yaml, visibility and provenance (CreateDefinitionBody). Say so
+          // when the caller sent anything it could not carry, rather than dropping it silently.
+          const notApplied = (
+            [['tier', n.tier], ['description', n.description], ['tags', n.tags], ['change_type', n.changeType]] as const
+          ).filter(([, value]) => value !== undefined).map(([key]) => key);
+          const droppedNote = notApplied.length > 0
+            ? ` ${notApplied.join(', ')} ${notApplied.length === 1 ? 'was' : 'were'} not applied (a new draft is created from the YAML, visibility and provenance only); call update_definition on the new draft to set ${notApplied.length === 1 ? 'it' : 'them'}.`
+            : '';
           return {
             ...created,
-            _note: isNotFoundError(error)
+            _note: (isNotFoundError(error)
               ? `Version '${String(n.version)}' not found. Created new draft version '${created.version}'.`
-              : `Version '${String(n.version)}' is published. Created new draft version '${created.version}'.`,
+              : `Version '${String(n.version)}' is published. Created new draft version '${created.version}'.`) + droppedNote,
           };
         }
         throw error;
       }
     },
       {
-        toolName: 'update_definition',
+        toolName: 'update_definition', requiresType: true,
         preProcess: (input) => resolveYamlInput(input, { required: false }),
         postProcess: trimDefinitionResponse,
       }

@@ -397,7 +397,6 @@ describe('RG1 — fields projection safety (tool-sweep batch 2)', () => {
 
 describe('RG4 — session default actually applies (tool-sweep batch 2)', () => {
   const withDefaultType = z.object({
-    // Mirrors DefinitionTypeWithDefaultSchema's marker description.
     type: z.enum(['agent', 'command', 'workflow', 'pipeline']).optional().describe('Optional when a session default is set via set_default_type; otherwise required.'),
     name: z.string(),
   });
@@ -405,7 +404,7 @@ describe('RG4 — session default actually applies (tool-sweep batch 2)', () => 
   it('errors actionably when type is absent and no session default is set', async () => {
     setDefaultType(undefined);
     const sdkCall = vi.fn().mockResolvedValue({});
-    const handler = createToolHandler(withDefaultType, sdkCall);
+    const handler = createToolHandler(withDefaultType, sdkCall, { requiresType: true });
     const result = await handler({ name: 'x' });
     expect(result.isError).toBe(true);
     expect((result.content[0] as { text: string }).text).toContain('set_default_type');

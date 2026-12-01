@@ -12,13 +12,14 @@ import { SecureMcpServer } from 'mcp-secure-server';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { RegistryClient } from '@uluops/registry-sdk';
 
-import { loadConfig, validateConfig, VERSION } from './config/index.js';
+import { loadConfig, validateConfig, explainApiKeyError, VERSION } from './config/index.js';
 import { buildServerOptions } from './config/server-options.js';
 import { registerAllTools } from './tools/index.js';
 import { registerAllResources } from './resources/index.js';
 import type { McpServerToolRegistration, McpServerResourceRegistration } from './types/index.js';
 
 import { createLogger } from './utils/logger.js';
+import { recordRegistrations } from './utils/registration-log.js';
 
 async function main(): Promise<void> {
   if (process.argv.includes('--version') || process.argv.includes('-v')) {
@@ -52,13 +53,18 @@ async function main(): Promise<void> {
   // Explicit `=== true` to handle the nullable-boolean case from optional
   // chaining (undefined apiKey → undefined isApiKey, falls to session-token).
   const isApiKey = config.api.apiKey?.startsWith('ulr_') === true;
-  const registryClient = new RegistryClient({
-    baseUrl: config.api.baseUrl,
-    ...(isApiKey ? { apiKey: config.api.apiKey } : { sessionToken: config.api.apiKey }),
-    orgSlug: config.api.orgSlug,
-    timeout: config.api.timeout,
-    retries: config.api.retries,
-  });
+  let registryClient: RegistryClient;
+  try {
+    registryClient = new RegistryClient({
+      baseUrl: config.api.baseUrl,
+      ...(isApiKey ? { apiKey: config.api.apiKey } : { sessionToken: config.api.apiKey }),
+      orgSlug: config.api.orgSlug,
+      timeout: config.api.timeout,
+      retries: config.api.retries,
+    });
+  } catch (error: unknown) {
+    throw explainApiKeyError(error);
+  }
 
   const server = await SecureMcpServer.create(config.server, buildServerOptions(config.security));
 
@@ -79,8 +85,9 @@ async function main(): Promise<void> {
       server.registerResource(name, uri, metadata, read);
     },
   };
-  registerAllTools(registration, registryClient);
-  registerAllResources(registration, registryClient);
+  const { registration: recorded, record } = recordRegistrations(registration);
+  registerAllTools(recorded, registryClient);
+  registerAllResources(recorded, registryClient);
 
   const shutdown = (signal: string): void => {
     logger.info(`Received ${signal}, shutting down gracefully`);
@@ -115,55 +122,9 @@ async function main(): Promise<void> {
   await server.connect(transport as Parameters<typeof server.connect>[0]);
 
   logger.info('MCP server connected and ready', {
-    tools: {
-      session: ['set_default_type'],
-      p0_core: [
-        'list_definitions',
-        'get_definition',
-        'search_definitions',
-        'list_models',
-        'resolve_alias',
-        'validate_definition',
-        'render_definition',
-      ],
-      p1_extended: [
-        'create_definition',
-        'update_definition',
-        'publish_definition',
-        'deprecate_definition',
-        'delete_definition',
-        'update_and_publish',
-        'batch_publish',
-        'list_versions',
-        'diff_versions',
-        'get_dependencies',
-        'get_dependents',
-        'get_execution_stats',
-        'list_forks',
-      ],
-      p2_admin: [
-        'fork_definition',
-        'is_forkable',
-        'get_fork_lineage',
-        'record_execution',
-        'retranslate_definition',
-        'upgrade_definition',
-        'get_model',
-        'list_providers',
-        'list_aliases',
-        'get_translator_version',
-        'get_user',
-        'batch_users',
-        'list_languages',
-        'get_language',
-      ],
-    },
-    resources: [
-      'registry://definitions',
-      'registry://models',
-      'registry://definition-types',
-      'registry://providers',
-    ],
+    toolCount: record.tools.length,
+    tools: record.tools,
+    resources: record.resources,
   });
 }
 

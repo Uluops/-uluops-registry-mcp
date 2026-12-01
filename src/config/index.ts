@@ -185,3 +185,19 @@ export function validateConfig(config: RegistryMcpConfig): { warnings: string[] 
 
   return { warnings };
 }
+
+/**
+ * Where an API key comes from, appended to the SDK's key-format errors. The SDK says what is
+ * wrong with the key ("Key too short (min 20 chars)") but not what a key looks like or where
+ * to get one, which is what the missing-key message in validateConfig already tells the user.
+ */
+export const API_KEY_HELP =
+  'UluOps API keys start with ulr_ and are created at https://app.uluops.ai/settings/api-keys (set ULUOPS_API_KEY).';
+
+/** Add API_KEY_HELP to an SDK "Invalid API key format" error; any other error passes through. */
+export function explainApiKeyError(error: unknown): unknown {
+  if (error instanceof Error && error.message.startsWith('Invalid API key format')) {
+    return new Error(`${error.message}. ${API_KEY_HELP}`, { cause: error });
+  }
+  return error;
+}

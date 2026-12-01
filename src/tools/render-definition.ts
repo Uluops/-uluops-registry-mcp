@@ -73,7 +73,7 @@ export function registerRenderDefinitionTool(
       ...result,
       renderProfile: result.renderProfile ?? effectiveRenderProfile,
     };
-  }, { toolName: 'render_definition' });
+  }, { toolName: 'render_definition', requiresType: true });
 
   server.tool(
     'render_definition',

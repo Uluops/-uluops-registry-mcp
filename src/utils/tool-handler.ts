@@ -110,6 +110,11 @@ export function createToolHandler<TInput extends Record<string, unknown>>(
   options?: {
     /** Tool name for error context (RG5). Included in error envelopes so MCP clients can attribute failures. */
     toolName?: string;
+    /**
+     * The tool's `type` is mandatory unless a session default supplies it (RG4). When true and
+     * neither is present, the call is refused with a message naming set_default_type.
+     */
+    requiresType?: boolean;
     /** Transform parsed input before normalization. Must be synchronous (MCP SDK constraint). Return McpToolResponse to short-circuit. */
     preProcess?: (input: TInput) => TInput | McpToolResponse;
     /** Transform SDK result before wrapping in success response. Use to trim large fields. */
@@ -142,13 +147,11 @@ export function createToolHandler<TInput extends Record<string, unknown>>(
       // ran, making set_default_type inert). When a tool declares `type` and
       // neither an explicit value nor a session default supplied one, say
       // exactly what to do — never forward a type-less call to the SDK.
-      // Only tools whose `type` is the WithDefault flavor (formerly REQUIRED,
-      // relaxed so the session default can apply) get the guard — list tools
-      // carry a genuinely-optional `type` FILTER that must stay omittable.
-      // The WithDefault schema is identified by its distinctive description.
-      const shape = schema instanceof z.ZodObject ? (schema.shape as Record<string, z.ZodType>) : undefined;
-      const typeRequiresDefault = shape?.['type']?.description?.includes('set_default_type') ?? false;
-      if (typeRequiresDefault && (input as Record<string, unknown>)['type'] === undefined) {
+      // Only tools registered with `requiresType: true` (those whose `type` was formerly
+      // REQUIRED, relaxed so the session default can apply) get the guard — list tools
+      // carry a genuinely-optional `type` FILTER that must stay omittable. The tool says
+      // so explicitly; the guard no longer infers it from the wording of a field description.
+      if (options?.requiresType === true && (input as Record<string, unknown>)['type'] === undefined) {
         return createErrorResponse(
           "Missing 'type': pass it explicitly (agent, command, workflow, pipeline) or set a session default first with set_default_type.",
         );

@@ -5,7 +5,30 @@
 import type { ResourceResponse } from '../types/index.js';
 import { sanitizeErrorMessage } from '../client/sdk-error-mapper.js';
 
-const RESOURCE_TIMEOUT_MS = parseInt(process.env['RESOURCE_TIMEOUT_MS'] ?? '15000', 10);
+export const DEFAULT_RESOURCE_TIMEOUT_MS = 15000;
+
+/**
+ * Read the RESOURCE_TIMEOUT_MS setting. The name has no ULUOPS_ prefix and is kept as is:
+ * renaming it would silently drop the setting for anyone who already uses it. A value that is
+ * not a positive whole number used to reach setTimeout as NaN or 0, which fires at once and
+ * made every resource read time out; it now falls back to the default and says so.
+ */
+export function parseResourceTimeout(raw: string | undefined): { value: number; warning?: string } {
+  if (raw === undefined || raw.trim() === '') return { value: DEFAULT_RESOURCE_TIMEOUT_MS };
+  const trimmed = raw.trim();
+  const value = /^\d+$/.test(trimmed) ? Number(trimmed) : NaN;
+  if (!Number.isSafeInteger(value) || value <= 0) {
+    return {
+      value: DEFAULT_RESOURCE_TIMEOUT_MS,
+      warning: `RESOURCE_TIMEOUT_MS=${JSON.stringify(raw)} is not a positive whole number of milliseconds; using the default ${String(DEFAULT_RESOURCE_TIMEOUT_MS)}.`,
+    };
+  }
+  return { value };
+}
+
+const parsedTimeout = parseResourceTimeout(process.env['RESOURCE_TIMEOUT_MS']);
+if (parsedTimeout.warning !== undefined) process.stderr.write(`[warn] ${parsedTimeout.warning}\n`);
+const RESOURCE_TIMEOUT_MS = parsedTimeout.value;
 
 export function createResourceResponse(uri: string, data: unknown): ResourceResponse {
   return {

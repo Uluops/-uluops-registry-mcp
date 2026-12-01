@@ -49,6 +49,6 @@ export function registerRecordExecutionTool(
         }
         throw error;
       }
-    }, { toolName: 'record_execution' })
+    }, { toolName: 'record_execution', requiresType: true })
   );
 }

@@ -34,7 +34,7 @@ export function registerValidateDefinitionTool(
     createToolHandler(ValidateDefinitionInputSchema, (n) =>
       registryClient.validation.validate(n.type, n.yaml),
       {
-        toolName: 'validate_definition',
+        toolName: 'validate_definition', requiresType: true,
         preProcess: (input) => resolveYamlInput(input, { required: true }),
       }
     )

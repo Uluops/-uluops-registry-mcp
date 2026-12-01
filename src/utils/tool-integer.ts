@@ -12,4 +12,4 @@ import { z } from 'zod';
  * keep the 0.16.x wire. Chain `.positive()`, `.min()`, `.max()` on it as on `z.number()`.
  * `src/__tests__/tool-integer-wire.test.ts` pins it.
  */
-export const toolInteger = () => z.number().refine(Number.isInteger, 'Expected an integer').meta({ type: 'integer' });
+export const toolInteger = (): z.ZodNumber => z.number().refine(Number.isInteger, 'Expected an integer').meta({ type: 'integer' });

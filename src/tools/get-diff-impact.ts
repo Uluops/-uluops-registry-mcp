@@ -38,6 +38,6 @@ export function registerGetDiffImpactTool(
     GetDiffImpactInputSchema.shape,
     createToolHandler(GetDiffImpactInputSchema, (n) =>
       registryClient.analytics.getDiffImpact(n.type, n.name, n.from ?? n.fromVersion, n.to ?? n.toVersion, n.qualityContract === 'nullable-v1' ? { qualityContract: n.qualityContract } : undefined)
-    , { toolName: 'get_diff_impact', responseNote: CROSS_VERSION_CAVEAT })
+    , { toolName: 'get_diff_impact', requiresType: true, responseNote: CROSS_VERSION_CAVEAT })
   );
 }

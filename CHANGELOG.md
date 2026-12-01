@@ -2,21 +2,48 @@
 
 ## [Unreleased]
 
-## [0.18.4] - 2026-12-01
+## [0.19.0] - 2026-12-01
+
+Fixes from consumer-validate run #5. A minor release because two inputs change behaviour: `retranslate_definition` loses `force`, and `update_definition`'s create fallback now honours the requested version. (0.18.4 was never published; its dependency bumps ride in this entry.)
+
+### Added
+- **`fork_definition` takes `display_name`.** The description already said "pass display_name to override" but the schema had no such field, so the call dropped it. It is passed to the registry as `displayName`; omitted, the fork's display name still derives from `new_name`.
+- **Every tool input field has a description** (`tools/list` is what a model reads; 32 of 45 tool files had none). Wording is shared through `src/tools/field-descriptions.ts` and taken only from the README, the SDK types and the registry API's schemas. `README.md` gains a table of contents, an Upgrading note, a "Which org a name means" section, an "Input limits" section and a sample `list_definitions` response, and documents the `fields` meta-parameter every tool accepts.
+- **`RESOURCE_TIMEOUT_MS` is documented** in the configuration table (default 15000).
 
 ### Changed
-- **`@uluops/registry-sdk` 0.64.3 → 0.64.5 and `@uluops/sdk-core` 0.21.0 → 0.23.0** (exact pins,
-  together, so the tree holds one sdk-core). No tool, schema or behaviour change. registry-mcp
-  imports only `sanitizeString` from sdk-core, which did not change. The sdk-core changes are to
-  its artifact-description functions, and registry-sdk 0.64.4 and 0.64.5 only move its own
-  sdk-core pin.
+- **`update_definition`'s create fallback creates the REQUESTED version.** When the requested version does not exist or is published and `yaml` is provided, the tool used to create a draft at whatever version the YAML's own `version:` line carried and ignore `version`. It now patches that line to the requested version (the same `patchYamlVersion` as `update_and_publish`, moved to `src/utils/patch-yaml-version.ts`) and forwards `visibility` and `provenance`. The semantics change without a signature change: the result's version can differ from before. **For a published version the requested version is the one that already exists, so the create is refused by the registry as a conflict where it used to succeed at the YAML's version.** To publish a new version, request the new version. `tier`, `description`, `tags` and `change_type` are not accepted by the registry's create call; the response `_note` now names any of them that were sent and not applied, and `update_definition` on the new draft sets them.
+- **Startup log lists what was registered.** The "connected and ready" line carried a hand-written list of 36 of the 44 tools (it omitted `archive_definition` and the eight analytics tools). It now logs `toolCount`, `tools` (a flat list) and `resources`, derived from the registrations. The old grouped keys (`session`, `p0_core`, `p1_extended`, `p2_admin`) are gone; anything that parsed them must read `tools`.
+- **A short or malformed API key says what a key is.** The SDK's "Invalid API key format. Key too short (min 20 chars)" now ends with "UluOps API keys start with ulr_ and are created at https://app.uluops.ai/settings/api-keys (set ULUOPS_API_KEY)".
+- **`RESOURCE_TIMEOUT_MS` is validated.** A value that is not a positive whole number falls back to 15000 with a warning on stderr. Before, `parseInt` read `15s` as 15 ms and `abc` as `NaN`, and `setTimeout` fired at once, so every resource read timed out. The name is kept: renaming would silently drop the setting for anyone who set it.
+- **The missing-`type` guard is an explicit registration option** (`requiresType: true` in `createToolHandler`'s options) instead of a substring match on the `type` field's description. The 29 tools that refused a type-less call still do, and no other tool does (pinned in `src/__tests__/type-guard.test.ts`, measured on 0.18.4).
+- **Tool descriptions say what the code does.**
+  - An omitted `version` on `get_effectiveness`, `get_health`, `get_dependencies`, `get_dependents`, `get_execution_stats`, `list_forks`, `is_forkable` and `get_fork_lineage` selects the published head: the published version, else the newest deprecated or archived one, never a draft. The descriptions said "latest" or "latest published". The literal `latest` is accepted only by `render_definition`.
+  - `update_definition`'s `tier` is the definition's endorsement tier (user, org, pro), not the subscription tier a 402 error names.
+  - `archive_definition` no longer says "terminal ... resolvable by ID": it has no further lifecycle transition, is still resolvable by type, name and version, and can still be deleted.
+  - `list_definitions`, `get_definition`, `update_definition`, `delete_definition` and `fork_definition` say that a bare name on a read means the org that first published it, a write goes to the `ULUOPS_ORG_SLUG` org, and `namespace` shows the owning org.
+  - `set_default_type`, `list_definitions` and `search_definitions` say a session default is applied as the `type` filter when `type` is omitted, with no way to list all types until it is cleared. Behaviour is unchanged.
+  - Mutation tools say `yaml` and `runtimeMd` come back as a short preview.
+- **`@uluops/registry-sdk` 0.64.3 → 0.64.5 and `@uluops/sdk-core` 0.21.0 → 0.23.0** (exact pins, together, so the tree holds one sdk-core). The bump itself changes no tool, schema or behaviour. registry-mcp imports only `sanitizeString` from sdk-core, which did not change (re-verified 2026-12-01: `grep -rn "sdk-core" src --include='*.ts'` finds it only in `src/client/sdk-error-mapper.ts`). The sdk-core changes are to its artifact-description functions, and registry-sdk 0.64.4 and 0.64.5 only move its own sdk-core pin.
+- `MUTATION-PASS.md` moves to `docs/` (it was never published).
+
+### Removed
+- **`retranslate_definition`'s `force` parameter**, its description sentence ("Use force=true to retranslate even if already current") and the mapping to `createNewVersion`. The registry's retranslate route takes no options and always updates in place, so `force` did nothing. This tool's schema is not strict: a caller that still passes `force` is not refused, the unknown key is stripped, and the call runs as before (an in-place retranslate). Nothing is sent as `createNewVersion`.
+- The unused `SubscriptionTierSchema`. It was never exported from the package (the entry point exports only `main`).
+
+### Fixed
+- Three `explicit-function-return-type` lint warnings (`src/utils/tool-integer.ts` and two in a test).
 
 ### Security
+- **`hono` override 4.13.14 → 4.13.23 and `@hono/node-server` 2.0.12 → 2.1.11.** Both sat inside moderate advisories (hono ≤ 4.13.15; node-server 1.19.10–2.1.5), inherited through `@modelcontextprotocol/sdk`, which this stdio server does not use to serve HTTP. `npm audit --omit=dev` still reports a moderate `minimatch` advisory nested under `mcp-secure-server`; that is its own dependency and the audit gate is `--audit-level=high`.
 - **`cross-spawn` 7.0.6 → 7.1.2 in the lockfile** (GHSA-ghv9-86vm-4v8m, critical: command
   injection when spawning batch files on Windows). It reaches the production tree through
   `@modelcontextprotocol/sdk`, whose stdio client transport spawns processes. registry-mcp is a
   server and never uses that transport. `prepublishOnly`'s audit refused the release until the
   bump; the change is lockfile-only.
+
+### Corrections to earlier entries
+- 0.18.3 says a second `sdk-core` "would let an API error thrown inside registry-sdk fail every guard this server applies"; 0.18.2 says it "would not have broken error mapping". **0.18.2 is right for this server.** `sdk-error-mapper.ts` imports every guard (`isRegistryApiError`, `isNotFoundError`, ...) from `@uluops/registry-sdk/errors`, which re-exports them from registry-sdk's own sdk-core (`registry-sdk/dist/errors/errors.js:7-8`), so a guard and the error it tests always come from one copy, whatever sdk-core sits at the top of this tree. The only thing registry-mcp imports from sdk-core directly is `sanitizeString`, which has no class identity. One copy is still the right install (size, and any consumer that imports guards from sdk-core directly), which is why the pins move together. The released entries are left as written.
 
 ## [0.18.3] - 2026-11-27
 
@@ -998,7 +1025,12 @@ first public npm publish under the scoped name.
 - Error sanitization stripping sensitive data (API keys, tokens, stack traces) from MCP responses
 - Test suite with 194 tests covering all tools, resources, and registry config
 
-[Unreleased]: https://github.com/Uluops/-uluops-registry-mcp/compare/v0.2.9...HEAD
+[Unreleased]: https://github.com/Uluops/-uluops-registry-mcp/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/Uluops/-uluops-registry-mcp/compare/v0.8.3...v0.9.0
+[0.8.3]: https://github.com/Uluops/-uluops-registry-mcp/releases/tag/v0.8.3
+[0.2.18]: https://github.com/Uluops/-uluops-registry-mcp/compare/v0.2.15...v0.2.18
+[0.2.15]: https://github.com/Uluops/-uluops-registry-mcp/compare/v0.2.13...v0.2.15
+[0.2.13]: https://github.com/Uluops/-uluops-registry-mcp/releases/tag/v0.2.13
 [0.2.9]: https://github.com/Uluops/-uluops-registry-mcp/compare/v0.2.8...v0.2.9
 [0.2.8]: https://github.com/Uluops/-uluops-registry-mcp/compare/v0.2.7...v0.2.8
 [0.2.7]: https://github.com/Uluops/-uluops-registry-mcp/compare/v0.2.6...v0.2.7

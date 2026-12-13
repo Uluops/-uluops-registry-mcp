@@ -175,8 +175,10 @@ export function validateConfig(config: RegistryMcpConfig): { warnings: string[] 
     throw new Error('Authentication is required. Set ULUOPS_API_KEY to an ulr_ API key from https://app.uluops.ai/settings/api-keys or to a session token.');
   }
 
-  if (config.api.timeout <= 0) {
-    throw new Error('Timeout must be a positive number');
+  // Upper bound: Node's setTimeout runs a longer delay as 1 ms, and sdk-core >= 0.24.0 refuses it
+  // with a message that does not name the variable.
+  if (!(config.api.timeout > 0 && config.api.timeout <= 2_147_483_647)) {
+    throw new Error(`Timeout must be a positive number of milliseconds, at most 2147483647 (ULUOPS_REGISTRY_TIMEOUT; got ${String(config.api.timeout)})`);
   }
 
   if (config.api.retries < 0) {

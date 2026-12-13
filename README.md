@@ -92,7 +92,7 @@ All configuration is passed via environment variables in the `env` block. No `.e
 | `ULUOPS_REGISTRY_URL` | Registry API base URL. Because the API key is sent to this URL on every request, only `*.uluops.ai` and loopback hosts are accepted unless you opt in below | No | production registry (loopback when `NODE_ENV=development`) |
 | `ULUOPS_ALLOW_ANY_REGISTRY_HOST` | Set to `1` to accept a `ULUOPS_REGISTRY_URL` host outside `*.uluops.ai` and loopback (a self-hosted or staging registry). The server warns at startup when it is used | No | — |
 | `ULUOPS_ALLOW_PRIVATE_REGISTRY` | Set to `1` to accept a private-network or cloud-metadata host. Required in addition to the previous variable for those addresses | No | — |
-| `ULUOPS_REGISTRY_TIMEOUT` | Request timeout (ms) | No | `30000` |
+| `ULUOPS_REGISTRY_TIMEOUT` | Request timeout (ms), 1 to 2147483647 | No | `30000` |
 | `ULUOPS_REGISTRY_RETRIES` | Retry attempts | No | `3` |
 | `RESOURCE_TIMEOUT_MS` | Timeout (ms) for `registry://` resource reads. A value that is not a positive whole number falls back to the default and logs a warning to stderr. (No `ULUOPS_` prefix: the name predates that convention and is kept so existing settings keep working) | No | `15000` |
 | `LOG_LEVEL` | Logging level (`error`, `warn`, `info`, `debug`) | No | `info` |

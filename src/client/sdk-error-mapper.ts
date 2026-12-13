@@ -96,6 +96,13 @@ const ERROR_SUGGESTIONS: Record<string, string> = {
   NotFoundError: 'Verify the resource ID/name exists. Use a list or search tool to find valid identifiers.',
   RateLimitError: 'Wait for the retry_after period, then retry.',
   ValidationError: 'Check parameter types and required fields against the tool schema.',
+  // registry-sdk >= 0.66.0 / sdk-core >= 0.24.0: refused before sending. Inside a tool call this is
+  // an argument the SDK will not send: its own checks (name, version, type, limit, ...) or a path
+  // value of "." / "..". Configuration refusals happen when the client is built at startup.
+  ClientRefusedError:
+    'Nothing was sent to the registry: this MCP server refused the argument named in the message before ' +
+    'the request. Fix that argument (the message says what it must be); an id or name of "." or ".." ' +
+    'cannot address a resource. Retrying with the same value fails the same way.',
   UnauthorizedError: 'Verify ULUOPS_API_KEY is set to a valid ulr_* key. Manage keys at https://app.uluops.ai/settings/api-keys.',
   // 403 is access/scope/role, NOT tier — genuine tier limits surface as 402.
   ForbiddenError: 'Access denied. The target may not exist, may belong to another org, or your key may lack the required scope/role — verify the id(s), the org context, and your key permissions before assuming a tier limit.',
@@ -158,6 +165,9 @@ export interface ExtractedErrorContext {
   message: string;
   /** HTTP status code if available on the SDK error. */
   status?: number;
+  /** ClientRefusedError only: the item was refused before sending, so nothing was applied. */
+  error_type?: 'ClientRefusedError';
+  applied?: false;
   /** 402-only: tier required for access. */
   required_tier?: string;
   /** 402-only: caller's current tier. */
@@ -181,6 +191,17 @@ export interface ExtractedErrorContext {
  */
 export function extractErrorContext(error: unknown): ExtractedErrorContext {
   const status = getStatusCode(error);
+
+  // Same signal as mapSdkErrorToMcp's ClientRefusedError branch, so a batch item refused before
+  // sending reads like the single-call tool would (tier-2 review 2026-12-13). Matched by name.
+  if (getErrorTypeName(error) === 'ClientRefusedError') {
+    return {
+      message: sanitizeErrorMessage(getErrorMessage(error, 'Refused before sending')),
+      ...(status !== undefined ? { status } : {}),
+      error_type: 'ClientRefusedError',
+      applied: false,
+    };
+  }
 
   if (status === 402) {
     const details = (error as { details?: Record<string, unknown> }).details ?? {};
@@ -334,6 +355,17 @@ export function mapSdkErrorToMcp(error: unknown, toolName?: string): McpToolResp
         : 'Rate limit exceeded, please retry later.',
       { ...context, status: 429, ...(hasRetryAfter ? { retry_after_seconds: retryAfter } : {}) },
     );
+  }
+
+  // Before isValidationError: ClientRefusedError is its subclass, and that branch speaks of the API's
+  // validation. Matched by NAME (survives two sdk-core copies), never by `code`: sdk-core keeps a
+  // server's own code, so a response carrying CLIENT_REFUSED could be a write that landed (ops-mcp
+  // review, 2026-12-13). Only sdk-core's constructor sets this name.
+  if (errorType === 'ClientRefusedError') {
+    return buildErrorResponse(sanitizeErrorMessage(getErrorMessage(error, 'Refused before sending')), {
+      ...context,
+      applied: false,
+    });
   }
 
   if (isValidationError(error)) {

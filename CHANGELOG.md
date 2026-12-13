@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-13
+
+### Changed
+- **`@uluops/registry-sdk` 0.64.5 → 0.66.0 and `@uluops/sdk-core` 0.23.0 → 0.24.0** (exact pins, together, so the tree keeps one sdk-core).
+  - **An argument refused before sending reads as such.** registry-sdk's own argument checks (name, version, type, limit, `include`, `diffContract`, ...) and sdk-core's path check (an id or name of `.` or `..`) now throw `ClientRefusedError`, a `ValidationError` subclass. The mapper used to give every `ValidationError` the API-rejection wording ("check the tool schema"). A branch ahead of it, matched by error **name**, now reports `error_type: "ClientRefusedError"`, `code: "CLIENT_REFUSED"`, `applied: false`, and a suggestion that nothing was sent and the named argument must be fixed. Not matched by `code`: sdk-core keeps a server's own code, so a response carrying `CLIENT_REFUSED` on a write that may have landed would have read `applied: false`.
+  - **An id or name of `.` or `..`** used to reach a different endpoint one path segment up; it is now refused before sending.
+- **`batch_publish` per-item failures carry the same signal**: an item refused before sending gets `error_type: "ClientRefusedError"` and `applied: false` in `failed[]`.
+- **`ULUOPS_REGISTRY_TIMEOUT` above 2147483647 is refused at startup**, with a message naming the variable. Node's `setTimeout` runs such a delay as 1 ms, so every call timed out at once; sdk-core 0.24.0 refuses it too, but without naming the variable. (A value that does not parse as an integer still falls back to 30000, as before.)
+
 ## [0.19.0] - 2026-12-01
 
 Fixes from consumer-validate run #5. A minor release because two inputs change behaviour: `retranslate_definition` loses `force`, and `update_definition`'s create fallback now honours the requested version. (0.18.4 was never published; its dependency bumps ride in this entry.)

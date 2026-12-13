@@ -209,6 +209,18 @@ describe('validateConfig', () => {
     ).toThrow('Timeout must be a positive number');
   });
 
+  it.each([2_147_483_648, Number.NaN, Number.POSITIVE_INFINITY])('throws for timeout %s, naming the variable', (timeout) => {
+    expect(() =>
+      validateConfig(makeConfig({ api: { baseUrl: 'http://localhost:3001', apiKey: 'key', timeout, retries: 3 } }))
+    ).toThrow(/at most 2147483647 \(ULUOPS_REGISTRY_TIMEOUT/);
+  });
+
+  it('accepts the largest timeout setTimeout honours', () => {
+    expect(() =>
+      validateConfig(makeConfig({ api: { baseUrl: 'http://localhost:3001', apiKey: 'key', timeout: 2_147_483_647, retries: 3 } }))
+    ).not.toThrow();
+  });
+
   it('throws when retries is negative', () => {
     expect(() =>
       validateConfig(

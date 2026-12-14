@@ -187,7 +187,7 @@ Every tool also accepts an optional `fields` array that trims the response to th
 |------|-------------|
 | `list_definitions` | List definitions with filters (type, status, domain, visibility, search, name, match, tags, pagination). `format`: `compact` (default — type, name, namespace, version, status, visibility, description and optional relevance per item), `full` (all catalog fields). See [search and list semantics](#search-and-list-semantics) |
 | `get_definition` | Get a single definition by type + name, optionally with YAML / runtime / refs |
-| `search_definitions` | Keyword search by default; `match`: `exact`, `prefix`, or `text`. Supports page, limit (default 20, max 100), sort and order. See [search and list semantics](#search-and-list-semantics) |
+| `search_definitions` | Keyword search by default; `match`: `exact`, `prefix`, or `text`. Supports page, limit (default 20, max 100), sort and order. `format`: `compact` (default, the same projection as `list_definitions`), `full` (all catalog fields). See [search and list semantics](#search-and-list-semantics) |
 | `list_models` | List AI models with optional filters |
 | `resolve_alias` | Resolve an alias (e.g. `sonnet`) to provider + modelId |
 | `validate_definition` | Validate YAML without storing (accepts `yaml` or `file_path`) |
@@ -341,9 +341,20 @@ Keyword terms of at least three characters after sanitization use FULLTEXT over
 `name`/`display_name`; longer searches whose sanitized terms are shorter than
 three characters also fall back across `description`. Tags filter independently
 by OR-any and are not keyword searched. Actual FULLTEXT rows may include numeric
-`relevance`, retained in compact list output. Search responses retain the full
-list rows. A list request with `page` and no `limit` explicitly uses limit 50,
+`relevance`, retained in compact output. Since 0.21.0 `search_definitions` is compact by
+default too; pass `format: "full"` for the full rows. A list request with `page` and no `limit` explicitly uses limit 50,
 matching the API's default. `list_definitions` and `search_definitions` cap `limit` at 100; `list_versions` and `list_providers` at 200.
+
+### What you cannot find
+
+Search and list show public definitions, plus every definition of an org you belong to. Another
+org's **private** or **unlisted** definitions never appear, and a draft appears only to its org's
+publishers and its author. `get_definition` answers not found for a definition you cannot see,
+exactly as for one that does not exist: the registry does not say that something exists out of
+your sight. So "Claude can't find the agent I told it about" usually means the definition is
+private to an org this account is not in. The owner can make it public, or add the account to the
+org; an unlisted definition is readable by its exact name with `get_definition`. The three tools'
+descriptions say this, so Claude can explain it in the conversation.
 
 ### Applicable unified diffs
 

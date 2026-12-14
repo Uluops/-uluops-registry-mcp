@@ -120,3 +120,16 @@ describe('mutation responses say yaml and runtimeMd are previews (CGC-8)', () =>
     expect(desc(tool)).toMatch(/replaced by a short preview/);
   });
 });
+
+// mcp-distribution spec §8.5: a definition Claude cannot find may be private to an org the account is not in.
+describe('visibility note on the discovery tools (§8.5)', () => {
+  it.each(['search_definitions', 'list_definitions', 'get_definition'])('%s says what it cannot show', (tool) => {
+    const d = desc(tool);
+    expect(d).toContain("Another org's private or unlisted definitions never appear");
+    expect(d).toContain('answers not found for a definition you cannot see');
+  });
+  it('search_definitions documents its compact default', () => {
+    expect(desc('search_definitions')).toContain('compact projection per item by default');
+    expect(described('search_definitions').format).toContain("'compact' (default)");
+  });
+});

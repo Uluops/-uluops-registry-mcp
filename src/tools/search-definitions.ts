@@ -1,7 +1,10 @@
 /**
  * search_definitions tool
  *
- * Convenience alias — search definitions by keyword.
+ * Convenience alias — search definitions by keyword. Returns the same compact per-item
+ * projection as list_definitions by default (mcp-distribution spec §8.3): until 0.21.0 it
+ * returned the full catalog record, about thirty fields including internal ids (`id`,
+ * `authorId`, `orgId`), on every search.
  */
 
 import { z } from 'zod';
@@ -19,6 +22,8 @@ import {
 } from '../types/index.js';
 import { createToolHandler } from '../utils/tool-handler.js';
 import { toolInteger } from '../utils/tool-integer.js';
+import { COMPACT_LIST_FIELDS, toCompactItem } from './list-definitions.js';
+import { ORG_NOTE, VISIBILITY_NOTE } from './field-descriptions.js';
 
 export const SearchDefinitionsInputSchema = z.object({
   query: z.string().min(1).describe('Search text. With match "exact" or "prefix" it is the definition name to match; otherwise a keyword query.'),
@@ -36,6 +41,15 @@ export const SearchDefinitionsInputSchema = z.object({
   is_fork: z.boolean().optional().describe('Filter by fork status: true = only forks, false = only originals'),
   authorship_type: AuthorshipTypeSchema.optional().describe('Filter by authorship type: human, agent, collaborative, or automated'),
   limit: z.number().int().positive().max(100).default(20).describe('Page size, 1-100 (default 20).'),
+  format: z
+    .enum(['compact', 'full'])
+    .optional()
+    .default('compact')
+    .describe(
+      "Response verbosity. 'compact' (default) projects each item to " +
+        `${COMPACT_LIST_FIELDS.join(', ')}. 'full' returns all catalog fields per item ` +
+        "(counts, risk, timestamps, authorship). To select other specific fields, combine format:'full' with the fields parameter.",
+    ),
 });
 
 export function registerSearchDefinitionsTool(
@@ -44,7 +58,7 @@ export function registerSearchDefinitionsTool(
 ): void {
   server.tool(
     'search_definitions',
-    'Search definitions by keyword (default), exact identifier, or literal identifier prefix. Keyword searches sanitized terms of at least 3 characters across name, display_name, description using FULLTEXT; short original searches use name/display_name, and longer searches sanitized below 3 characters also use description. Tags filter independently by OR-any and are not keyword searched. Supports page, limit, sort and order. A session default set with set_default_type is applied as the type filter when type is omitted, and there is then no way to search all types until it is cleared.',
+    'Search definitions by keyword (default), exact identifier, or literal identifier prefix. Keyword searches sanitized terms of at least 3 characters across name, display_name, description using FULLTEXT; short original searches use name/display_name, and longer searches sanitized below 3 characters also use description. Tags filter independently by OR-any and are not keyword searched. Supports page, limit, sort and order. Returns a compact projection per item by default; pass format "full" for all catalog fields. ' + ORG_NOTE + ' ' + VISIBILITY_NOTE + ' A session default set with set_default_type is applied as the type filter when type is omitted, and there is then no way to search all types until it is cleared.',
     SearchDefinitionsInputSchema.shape,
     createToolHandler(SearchDefinitionsInputSchema.superRefine((value, ctx) => {
       if ((value.match === 'exact' || value.match === 'prefix') && (!/^[\x20-\x7e]+$/.test(value.query) || value.query.length > 100 || value.query.trim().length === 0)) {
@@ -53,8 +67,8 @@ export function registerSearchDefinitionsTool(
       if (value.match === 'text' && (!/^[\x20-\x7e]+$/.test(value.query) || value.query.length > 100 || value.query.trim().length === 0)) {
         ctx.addIssue({ code: 'custom', message: 'Text search requires a nonblank query of 1-100 printable ASCII characters before trimming', path: ['query'] });
       }
-    }), (n) =>
-      registryClient.definitions.list({
+    }), async (n) => {
+      const result = await registryClient.definitions.list({
         ...(n.match === 'exact' || n.match === 'prefix' ? { name: (n.query as string).trim().toLowerCase() } : { search: n.query }),
         ...(n.match !== undefined ? { match: n.match } : {}),
         ...(n.page !== undefined ? { offset: (n.page - 1) * n.limit } : {}),
@@ -69,7 +83,9 @@ export function registerSearchDefinitionsTool(
         isFork: n.isFork,
         authorshipType: n.authorshipType,
         limit: n.limit,
-      })
-    , { toolName: 'search_definitions' })
+      });
+      if (n.format === 'full') return result;
+      return { ...result, format: 'compact', definitions: result.definitions.map(toCompactItem) };
+    }, { toolName: 'search_definitions' })
   );
 }

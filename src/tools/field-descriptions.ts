@@ -36,6 +36,16 @@ export const NAME = 'Definition name, e.g. "code-validator".';
 export const ORG_NOTE =
   'A bare name on a read means the org that first published it; a write goes to the org in ULUOPS_ORG_SLUG. `namespace` in the output shows the owning org.';
 
+/**
+ * What a search, list or get cannot show (mcp-distribution spec §8.5). The registry's rule
+ * (registry-api src/services/visibility/policy.ts, CAN_SEE / CAN_ENUMERATE): search and list show
+ * public definitions plus those of orgs the caller belongs to; another org's private or unlisted
+ * ones never appear, and drafts appear only to the owning org's publishers and the author. A read
+ * of something the caller cannot see answers 404, the same as a definition that does not exist.
+ */
+export const VISIBILITY_NOTE =
+  "Results hold only what you can see: public definitions, plus every definition of an org you belong to. Another org's private or unlisted definitions never appear, and a draft appears only to its org's publishers and its author. get_definition answers not found for a definition you cannot see, exactly as for one that does not exist. So if the user names a definition you cannot find, it may be private to an org you are not in: say so, and ask whether it is theirs and private (they can make it public, or add this account to the org) or unlisted (then get_definition with its exact name reads it).";
+
 /** Fork variant of ORG_NOTE: the fork is a write. */
 export const FORK_ORG_NOTE =
   'The source name on a read means the org that first published it; the fork itself goes into the org in ULUOPS_ORG_SLUG. `namespace` in the output shows the owning org.';

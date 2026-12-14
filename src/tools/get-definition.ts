@@ -8,7 +8,7 @@ import { z } from 'zod';
 import type { RegistryClient } from '@uluops/registry-sdk';
 import { DefinitionTypeWithDefaultSchema, type McpServerToolRegistration } from '../types/index.js';
 import { createToolHandler } from '../utils/tool-handler.js';
-import { NAME, VERSION_OPTIONAL, ORG_NOTE } from './field-descriptions.js';
+import { NAME, VERSION_OPTIONAL, ORG_NOTE, VISIBILITY_NOTE } from './field-descriptions.js';
 
 export const GetDefinitionInputSchema = z.object({
   type: DefinitionTypeWithDefaultSchema,
@@ -26,7 +26,7 @@ export function registerGetDefinitionTool(
 ): void {
   server.tool(
     'get_definition',
-    'Get a single definition by type and name. Optionally include YAML content, runtime markdown, or cross-references. Omit version to select the published head (the published version, else the newest deprecated or archived one; never a draft). ' + ORG_NOTE,
+    'Get a single definition by type and name. Optionally include YAML content, runtime markdown, or cross-references. Omit version to select the published head (the published version, else the newest deprecated or archived one; never a draft). ' + ORG_NOTE + ' ' + VISIBILITY_NOTE,
     GetDefinitionInputSchema.shape,
     createToolHandler(GetDefinitionInputSchema, (n) => {
       const options: Record<string, unknown> = {};

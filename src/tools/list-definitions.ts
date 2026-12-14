@@ -23,7 +23,7 @@ import {
 } from '../types/index.js';
 import { createToolHandler } from '../utils/tool-handler.js';
 import { toolInteger } from '../utils/tool-integer.js';
-import { ORG_NOTE } from './field-descriptions.js';
+import { ORG_NOTE, VISIBILITY_NOTE } from './field-descriptions.js';
 
 /** Per-item projection served by format:'compact' (the default). */
 export const COMPACT_LIST_FIELDS = [
@@ -70,8 +70,8 @@ export const ListDefinitionsInputSchema = z.object({
     ),
 });
 
-/** Project one catalog item down to the compact field set. */
-function toCompactItem(item: unknown): unknown {
+/** Project one catalog item down to the compact field set. Shared with search_definitions. */
+export function toCompactItem(item: unknown): unknown {
   if (typeof item !== 'object' || item === null) return item;
   const obj = item as Record<string, unknown>;
   const result: Record<string, unknown> = {};
@@ -95,7 +95,7 @@ export function registerListDefinitionsTool(
       'short original searches use name/display_name, and longer searches sanitized below 3 characters also use description. ' +
       'Tags filter independently by OR-any and are not keyword searched. ' +
       "Returns a compact projection per item by default; pass format:'full' " +
-      'for all catalog fields. ' + ORG_NOTE +
+      'for all catalog fields. ' + ORG_NOTE + ' ' + VISIBILITY_NOTE +
       ' A session default set with set_default_type is applied as the type filter when type is omitted, and there is then no way to list all types until it is cleared.',
     ListDefinitionsInputSchema.shape,
     createToolHandler(ListDefinitionsInputSchema.superRefine((value, ctx) => {

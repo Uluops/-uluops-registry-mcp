@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-14
+
+Parent-spec prerequisites for remote distribution (mcp-distribution spec §8.3 and §8.5; mcp-uluops-ai checklist P0-7).
+
+### Changed
+- **`search_definitions` returns a compact projection by default.** It returned the full catalog record, about thirty fields per row, including internal identifiers (`id`, `authorId`, `orgId`, `tier`, `scanStatus`, `analyzerStale`), on every search: context spent on each call, and internal ids sent to a client we do not control. It now projects each row to the same fields as `list_definitions` (type, name, namespace, version, status, visibility, description, and `relevance` when present) and adds `format: "compact"` to the response. **Pass `format: "full"` for the old output.** The response changes shape with no input change, so a caller that read `id`, counts or timestamps from search results must add `format: "full"`. The `fields` meta-parameter still works, inside whichever projection `format` chose.
+
+### Added
+- **The discovery tools say what they cannot show.** `search_definitions`, `list_definitions` and `get_definition` descriptions now state the registry's rule: search and list show public definitions plus those of orgs the account belongs to; another org's private or unlisted ones never appear; drafts appear only to the org's publishers and the author; and a read of something out of sight answers not found, exactly as for a definition that does not exist. Without it, "Claude can't find the agent I told it about" was a dead end for the user. README gains a "What you cannot find" section. The wording follows registry-api `src/services/visibility/policy.ts` (`CAN_SEE`, `CAN_ENUMERATE`).
+
 ## [0.20.0] - 2026-12-13
 
 ### Changed

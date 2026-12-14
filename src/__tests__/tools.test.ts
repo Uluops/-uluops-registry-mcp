@@ -427,6 +427,41 @@ describe('Tool Registration & SDK Calls', () => {
         })
       );
     });
+
+    // mcp-distribution spec §8.3: compact by default, so internal ids stop reaching the client.
+    const catalogRow = {
+      id: '00000000-0000-4000-a000-000000000001', authorId: 'u-1', orgId: 'o-1', tier: 'free', scanStatus: 'clean',
+      analyzerStale: false, type: 'agent', name: 'test', namespace: '@acme/test', version: '1.0.0', status: 'published',
+      visibility: 'public', description: 'A test', relevance: 2.5, executionCount: 5, createdAt: '2026-01-01',
+    };
+
+    it('projects items to the compact field set by default (§8.3)', async () => {
+      (client.definitions.list as ReturnType<typeof vi.fn>).mockResolvedValue({
+        definitions: [catalogRow], total: 1, limit: 20, offset: 0, hasMore: false,
+      });
+      registerSearchDefinitionsTool(server, client);
+      const parsed = parseResult(await getHandler(server)({ query: 'test' })) as {
+        format: string; definitions: Record<string, unknown>[]; total: number; hasMore: boolean;
+      };
+      expect(parsed.format).toBe('compact');
+      expect(parsed.definitions).toHaveLength(1);
+      expect(parsed.definitions[0]).toEqual({
+        type: 'agent', name: 'test', namespace: '@acme/test', version: '1.0.0', status: 'published',
+        visibility: 'public', description: 'A test', relevance: 2.5,
+      });
+      for (const internal of ['id', 'authorId', 'orgId', 'tier', 'scanStatus', 'analyzerStale']) {
+        expect(parsed.definitions[0]).not.toHaveProperty(internal);
+      }
+      expect(parsed.total).toBe(1);
+      expect(parsed.hasMore).toBe(false);
+    });
+
+    it("returns the full catalog record with format:'full'", async () => {
+      const mockData = { definitions: [catalogRow], total: 1 };
+      (client.definitions.list as ReturnType<typeof vi.fn>).mockResolvedValue(mockData);
+      registerSearchDefinitionsTool(server, client);
+      expect(parseResult(await getHandler(server)({ query: 'test', format: 'full' }))).toEqual(mockData);
+    });
   });
 
   describe('create_definition', () => {
@@ -2141,7 +2176,10 @@ describe('definition search controls', () => {
     expect(result.isError).not.toBe(true);
     expect(call).toHaveBeenCalledWith(expect.objectContaining({ name: "a%_\\'b", match, offset: 40, limit: 20, sortBy: 'name', sortOrder: 'desc', tag: ['code'] }));
     expect(call.mock.calls[0][0]).not.toHaveProperty('search');
-    expect(JSON.parse((result.content[0] as { text: string }).text)).toEqual(response);
+    // Compact by default since 0.21.0 (spec §8.3): executionCount is not in the projection.
+    expect(JSON.parse((result.content[0] as { text: string }).text)).toEqual({ ...response, format: 'compact', definitions: [{ name: 'example', relevance: 1.5 }] });
+    const full = await handler({ query: " A%_\\'B ", match, page: 3, sort: 'name', order: 'desc', tags: ['code'], format: 'full' });
+    expect(JSON.parse((full.content[0] as { text: string }).text)).toEqual(response);
   });
   it.each([undefined, 'text'])('search keeps keyword behavior (%s)', async (match) => {
     const { handler, call } = setupSearchControls(registerSearchDefinitionsTool);

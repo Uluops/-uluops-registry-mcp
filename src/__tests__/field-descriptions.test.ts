@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { z } from 'zod';
 import type { RegistryClient } from '@uluops/registry-sdk';
 import { registerAllTools } from '../tools/index.js';
+import { VISIBILITY_NOTE } from '../tools/field-descriptions.js';
 
 type Registered = { description: string; shape: Record<string, z.ZodType> };
 
@@ -121,12 +122,19 @@ describe('mutation responses say yaml and runtimeMd are previews (CGC-8)', () =>
   });
 });
 
-// mcp-distribution spec §8.5: a definition Claude cannot find may be private to an org the account is not in.
+// mcp-distribution spec §8.5: a definition Claude cannot find may be out of this key's sight.
+// Asserted against the exported constant, not copied prose, so a rewording cannot drift from it.
 describe('visibility note on the discovery tools (§8.5)', () => {
-  it.each(['search_definitions', 'list_definitions', 'get_definition'])('%s says what it cannot show', (tool) => {
-    const d = desc(tool);
-    expect(d).toContain("Another org's private or unlisted definitions never appear");
-    expect(d).toContain('answers not found for a definition you cannot see');
+  it.each(['search_definitions', 'list_definitions', 'get_definition'])('%s carries the note exactly once', (tool) => {
+    expect(desc(tool).split(VISIBILITY_NOTE)).toHaveLength(2);
+  });
+  it.each(['search_definitions', 'list_definitions'])('%s still ends with the session-default sentence', (tool) => {
+    expect(desc(tool)).toMatch(/until it is cleared\.$/);
+  });
+  it('names the bound-key case and the name-claim limit (review run #7)', () => {
+    expect(VISIBILITY_NOTE).toContain('bound to one org');
+    expect(VISIBILITY_NOTE).toContain('unless another org published that name first');
+    expect(VISIBILITY_NOTE).not.toContain('add this account');
   });
   it('search_definitions documents its compact default', () => {
     expect(desc('search_definitions')).toContain('compact projection per item by default');

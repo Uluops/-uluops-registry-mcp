@@ -38,13 +38,18 @@ export const ORG_NOTE =
 
 /**
  * What a search, list or get cannot show (mcp-distribution spec §8.5). The registry's rule
- * (registry-api src/services/visibility/policy.ts, CAN_SEE / CAN_ENUMERATE): search and list show
- * public definitions plus those of orgs the caller belongs to; another org's private or unlisted
- * ones never appear, and drafts appear only to the owning org's publishers and the author. A read
- * of something the caller cannot see answers 404, the same as a definition that does not exist.
+ * (registry-api src/services/visibility/policy.ts CAN_SEE / CAN_ENUMERATE, principal.ts): search
+ * and list show public definitions plus those of the orgs the key acts for; an org-bound key acts
+ * for its own org only, its user's personal and other orgs drop out (principal.ts C4). Another
+ * org's private or unlisted ones never appear; drafts appear only to the owning org's publishers
+ * and to the author while still a member. A read of something the key cannot see answers 404,
+ * the same as a definition that does not exist. A bare name resolves to the org that published it
+ * first (resolve.ts, name claim), and tool inputs take bare names only, so an unlisted definition
+ * behind another org's name cannot be read here. Review run #7 (code-auditor) corrected the
+ * first wording, which said "orgs you belong to" and offered "add this account to the org".
  */
 export const VISIBILITY_NOTE =
-  "Results hold only what you can see: public definitions, plus every definition of an org you belong to. Another org's private or unlisted definitions never appear, and a draft appears only to its org's publishers and its author. get_definition answers not found for a definition you cannot see, exactly as for one that does not exist. So if the user names a definition you cannot find, it may be private to an org you are not in: say so, and ask whether it is theirs and private (they can make it public, or add this account to the org) or unlisted (then get_definition with its exact name reads it).";
+  "Results hold only what this API key can see: public definitions, plus the definitions of the orgs the key acts for (every org of its user, or, for a key bound to one org, that org only). Another org's private or unlisted definitions never appear, and a draft appears only to its org's publishers and to its author while still a member. get_definition answers not found for a definition the key cannot see, exactly as for one that does not exist. So if the user names a definition you cannot find, say it may be private or unlisted in an org this key does not act for. The fixes are theirs: make it public, or use a key that acts for that org (an unbound key, or one bound to it). An unlisted definition can be read with get_definition by its exact name, unless another org published that name first: check `namespace` in the result.";
 
 /** Fork variant of ORG_NOTE: the fork is a write. */
 export const FORK_ORG_NOTE =

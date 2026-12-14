@@ -347,14 +347,19 @@ matching the API's default. `list_definitions` and `search_definitions` cap `lim
 
 ### What you cannot find
 
-Search and list show public definitions, plus every definition of an org you belong to. Another
-org's **private** or **unlisted** definitions never appear, and a draft appears only to its org's
-publishers and its author. `get_definition` answers not found for a definition you cannot see,
-exactly as for one that does not exist: the registry does not say that something exists out of
-your sight. So "Claude can't find the agent I told it about" usually means the definition is
-private to an org this account is not in. The owner can make it public, or add the account to the
-org; an unlisted definition is readable by its exact name with `get_definition`. The three tools'
-descriptions say this, so Claude can explain it in the conversation.
+Search and list show what the API key can see: public definitions, plus the definitions of the
+orgs the key acts for. An unbound key acts for every org of its user; a key bound to one org acts
+for that org only, so its user's personal org and other orgs drop out. Another org's **private** or
+**unlisted** definitions never appear, and a draft appears only to its org's publishers and to its
+author while still a member. `get_definition` answers not found for a definition the key cannot
+see, exactly as for one that does not exist: the registry does not say that something exists out
+of sight. So "Claude can't find the agent I told it about" usually means the definition is private
+or unlisted in an org this key does not act for. The owner can make it public, or connect with a
+key that acts for that org (an unbound key, or one bound to it). An unlisted definition is readable
+by its exact name with `get_definition`, unless another org published that name first: tool inputs
+take bare names only, and a bare name means the org that published it first (see
+[Which org a name means](#which-org-a-name-means)). The three tools' descriptions and the
+not-found suggestion say this, so Claude can explain it in the conversation.
 
 ### Applicable unified diffs
 

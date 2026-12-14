@@ -129,7 +129,11 @@ const NOT_FOUND_DISCOVERY_TOOLS: Array<[RegExp, string]> = [
 function notFoundSuggestion(message: string): string {
   for (const [pattern, tool] of NOT_FOUND_DISCOVERY_TOOLS) {
     if (pattern.test(message)) {
-      return `Verify the resource ID/name exists — call ${tool} to find valid identifiers.`;
+      // A definition can exist out of this key's sight and still answer 404 (VISIBILITY_NOTE); the
+      // discovery tools cannot show it either, so say so instead of only sending Claude to search.
+      return tool.includes('search_definitions')
+        ? `Verify the resource ID/name exists — call ${tool} to find valid identifiers. A definition that is private or unlisted in an org this API key does not act for also answers not found and does not appear in those tools.`
+        : `Verify the resource ID/name exists — call ${tool} to find valid identifiers.`;
     }
   }
   return ERROR_SUGGESTIONS['NotFoundError'] as string;

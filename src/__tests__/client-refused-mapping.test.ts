@@ -61,3 +61,18 @@ describe('extractErrorContext (batch_publish per-item failures)', () => {
     expect(ctx.error_type).toBeUndefined();
   });
 });
+
+// mcp-distribution spec §8.5 (review run #7): a definition out of this key's sight answers 404 too,
+// and the discovery tools cannot show it, so the suggestion says so; other resources keep the plain hint.
+describe('not-found suggestion and visibility', () => {
+  it('a definition 404 says out-of-sight definitions also answer not found', () => {
+    const p = payload(mapSdkErrorToMcp(createErrorFromStatus(404, "Definition 'agent/x' not found", 'NOT_FOUND', undefined, 'req-1'), 'get_definition'));
+    expect(String(p['suggestion'])).toContain('call list_definitions or search_definitions');
+    expect(String(p['suggestion'])).toContain('private or unlisted in an org this API key does not act for');
+  });
+  it('a model 404 does not carry the definition visibility sentence', () => {
+    const p = payload(mapSdkErrorToMcp(createErrorFromStatus(404, "Model 'y' not found", 'NOT_FOUND', undefined, 'req-1'), 'get_model'));
+    expect(String(p['suggestion'])).toContain('list_models');
+    expect(String(p['suggestion'])).not.toContain('does not act for');
+  });
+});

@@ -105,9 +105,9 @@ All configuration is passed via environment variables in the `env` block. No `.e
 
 ## Which org a name means
 
-Your org's private definitions appear in reads by membership, and the marketplace stays readable because reads never carry `ULUOPS_ORG_SLUG`. Writes do carry it. Two consequences:
+Private definitions of the orgs your API key acts for appear in reads (a key bound to one org acts for that org only; see [What you cannot find](#what-you-cannot-find)), and the marketplace stays readable because reads never carry `ULUOPS_ORG_SLUG`. Writes do carry it. Two consequences:
 
-- **A bare name on a read means the org that first published it.** For a name another org published first, a read and a write of it mean different rows. Check `namespace` (`@org/name`, present in the compact list output) before writing back what you read.
+- **A bare name on a read means the org that first published it.** For a name another org published first, a read and a write of it mean different rows. Check `namespace` (`@org/name`, present in compact list and search output) before writing back what you read.
 - **A write goes to the `ULUOPS_ORG_SLUG` org**, including the org a fork lands in.
 
 Tool inputs take bare names only; there is no org-qualified input.
